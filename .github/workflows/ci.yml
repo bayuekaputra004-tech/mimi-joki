@@ -20,9 +20,22 @@ jobs:
           extensions: fileinfo, openssl, pdo_mysql
           tools: composer:v2
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
       - run: composer validate --no-check-publish --no-check-lock
       - run: composer install --no-dev --no-interaction --prefer-dist --no-progress
       - name: Check PHP syntax
         shell: bash
         run: find . -type f -name '*.php' ! -path './vendor/*' -print0 | xargs -0 -n1 php -l
+      - name: Package website for PHP hosting
+        shell: bash
+        run: |
+          mkdir -p deploy-package
+          cp -R admin config includes staff storage superadmin user build vendor deploy-package/
+          cp .htaccess app.css composer.json composer.lock database.sql download.php index.php login.php logout.php order_chat.php public-config.php register.php revision_history.php robots.php sitemap.php logo-mimi-joki.png poster-mimi-joki.png deploy-package/
+          (cd deploy-package && zip -qr ../mimi-joki-deploy.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mimi-joki-php-hosting
+          path: mimi-joki-deploy.zip
+          retention-days: 7
