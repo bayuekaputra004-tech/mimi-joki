@@ -6,6 +6,7 @@ require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../config/upload.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/audit.php';
+require_once __DIR__ . '/../includes/input.php';
 require_once __DIR__ . '/../includes/view.php';
 
 require_role(['user']);
@@ -31,13 +32,34 @@ if (!$order) {
 
 $error = '';
 $flash = '';
+$outputQuery = $pdo->prepare(
+    "SELECT EXISTS(
+        SELECT 1 FROM order_files
+        WHERE order_id = :order_id AND file_role IN ('draft', 'final')
+     )"
+);
+$openRevisionQuery = $pdo->prepare(
+    "SELECT EXISTS(
+        SELECT 1 FROM order_revisions
+        WHERE order_id = :order_id AND status = 'open'
+     )"
+);
+$outputQuery->execute(['order_id' => $orderId]);
+$hasDeliveredFile = (bool) $outputQuery->fetchColumn();
+$openRevisionQuery->execute(['order_id' => $orderId]);
+$hasOpenRevision = (bool) $openRevisionQuery->fetchColumn();
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $notes = trim(input_string($_POST, 'revision_notes'));
-    if ($notes === '' || strlen($notes) > 20000) {
+    if ($notes === '' || text_character_length($notes) > 20000 || strlen($notes) > 60000) {
         $error = 'Catatan revisi wajib diisi dan maksimal 20.000 karakter.';
     } elseif ($order['work_status'] === 'cancelled') {
         $error = 'Revisi tidak tersedia untuk pesanan yang dibatalkan.';
+    } elseif (!in_array($order['work_status'], ['review', 'revision', 'completed'], true) || !$hasDeliveredFile) {
+        $error = 'Revisi dapat diajukan setelah tim mengirim draft atau hasil untuk ditinjau.';
+    } elseif ($hasOpenRevision) {
+        $error = 'Permintaan revisi sebelumnya masih diproses. Tunggu hingga ditandai selesai.';
     } else {
         $storedPath = null;
         try {
@@ -57,8 +79,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($lockedOrder['work_status'] === 'cancelled') {
                 throw new RuntimeException('Revisi tidak tersedia untuk pesanan yang dibatalkan.');
             }
+            if (!in_array($lockedOrder['work_status'], ['review', 'revision', 'completed'], true)) {
+                throw new RuntimeException('Revisi dapat diajukan setelah tim mengirim draft atau hasil untuk ditinjau.');
+            }
             if ((int) $lockedOrder['revision_used'] >= (int) $lockedOrder['max_revisions']) {
                 throw new RuntimeException('Kuota revisi untuk pesanan ini sudah habis.');
+            }
+            $deliveredFileQuery = $pdo->prepare(
+                "SELECT EXISTS(
+                    SELECT 1 FROM order_files
+                    WHERE order_id = :order_id AND file_role IN ('draft', 'final')
+                 )"
+            );
+            $deliveredFileQuery->execute(['order_id' => $orderId]);
+            if (!(bool) $deliveredFileQuery->fetchColumn()) {
+                throw new RuntimeException('Revisi dapat diajukan setelah tim mengirim draft atau hasil untuk ditinjau.');
+            }
+            $pendingRevisionQuery = $pdo->prepare(
+                "SELECT EXISTS(
+                    SELECT 1 FROM order_revisions
+                    WHERE order_id = :order_id AND status = 'open'
+                 )"
+            );
+            $pendingRevisionQuery->execute(['order_id' => $orderId]);
+            if ((bool) $pendingRevisionQuery->fetchColumn()) {
+                throw new RuntimeException('Permintaan revisi sebelumnya masih diproses. Tunggu hingga ditandai selesai.');
             }
 
             $insertRevision = $pdo->prepare(
@@ -117,6 +162,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $orderQuery->execute(['order_id' => $orderId, 'user_id' => $user['id']]);
 $order = $orderQuery->fetch();
 $remainingQuota = max(0, (int) $order['max_revisions'] - (int) $order['revision_used']);
+$outputQuery->execute(['order_id' => $orderId]);
+$hasDeliveredFile = (bool) $outputQuery->fetchColumn();
+$openRevisionQuery->execute(['order_id' => $orderId]);
+$hasOpenRevision = (bool) $openRevisionQuery->fetchColumn();
 $historyQuery = $pdo->prepare(
     'SELECT revision_notes, status, created_at FROM order_revisions WHERE order_id = :id ORDER BY created_at DESC'
 );
@@ -130,7 +179,8 @@ render_page_start('Ajukan revisi');
   <div class="quota-card"><span>Sisa kuota revisi</span><strong><?= $remainingQuota ?> dari <?= (int) $order['max_revisions'] ?>x</strong></div>
   <?php if ($flash !== ''): ?><div class="alert-success" role="status"><?= h($flash) ?></div><?php endif; ?>
   <?php if ($error !== ''): ?><div class="alert-error" role="alert"><?= h($error) ?></div><?php endif; ?>
-  <?php if ($remainingQuota > 0 && $order['work_status'] !== 'cancelled'): ?>
+  <?php if ($remainingQuota > 0 && $order['work_status'] !== 'cancelled' && $hasDeliveredFile
+      && in_array($order['work_status'], ['review', 'revision', 'completed'], true) && !$hasOpenRevision): ?>
     <form method="post" enctype="multipart/form-data" class="form-stack">
       <?= csrf_field() ?>
       <input type="hidden" name="order_id" value="<?= (int) $orderId ?>">
@@ -143,8 +193,14 @@ render_page_start('Ajukan revisi');
       </label>
       <button class="primary-button" type="submit">Kirim permintaan revisi</button>
     </form>
-  <?php else: ?>
-    <div class="alert-error" role="status"><?= $order['work_status'] === 'cancelled' ? 'Pesanan dibatalkan; revisi tidak tersedia.' : 'Kuota revisi paket ini sudah habis.' ?></div>
+  <?php elseif ($order['work_status'] === 'cancelled'): ?>
+    <div class="alert-error" role="status">Pesanan dibatalkan; revisi tidak tersedia.</div>
+  <?php elseif ($remainingQuota <= 0): ?>
+    <div class="alert-error" role="status">Kuota revisi paket ini sudah habis.</div>
+  <?php elseif ($hasOpenRevision): ?>
+    <div class="alert-success" role="status">Permintaan revisi sedang diproses. Kamu dapat mengirim permintaan berikutnya setelah tim menyelesaikannya.</div>
+  <?php elseif (!$hasDeliveredFile || !in_array($order['work_status'], ['review', 'revision', 'completed'], true)): ?>
+    <div class="alert-error" role="status">Revisi tersedia setelah tim mengirim draft atau hasil untuk ditinjau.</div>
   <?php endif; ?>
   <h2 class="history-heading">Riwayat revisi</h2>
   <?php if ($revisions === []): ?><div class="empty-state">Belum ada permintaan revisi.</div>

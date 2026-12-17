@@ -1,7 +1,11 @@
 <?php
 declare(strict_types=1);
 
-const STORAGE_BASE_DIR = __DIR__ . '/../storage';
+$storageBaseDir = getenv('MIMI_STORAGE_DIR');
+if ($storageBaseDir === false || $storageBaseDir === '') {
+    $storageBaseDir = __DIR__ . '/../storage';
+}
+define('STORAGE_BASE_DIR', $storageBaseDir);
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = [
     'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'sav', 'zip', 'jpg', 'jpeg', 'png',

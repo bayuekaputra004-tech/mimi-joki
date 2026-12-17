@@ -45,14 +45,28 @@ start_secure_session();
 
 function current_user(): ?array
 {
-    return isset($_SESSION['user']) && is_array($_SESSION['user'])
-        ? $_SESSION['user']
-        : null;
+    if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
+        return null;
+    }
+
+    $user = $_SESSION['user'];
+    global $pdo;
+    if ($pdo instanceof PDO) {
+        $statement = $pdo->prepare('SELECT role, is_active FROM users WHERE id = :id LIMIT 1');
+        $statement->execute(['id' => $user['id'] ?? 0]);
+        $account = $statement->fetch();
+        if (!$account || !(int) $account['is_active'] || $account['role'] !== ($user['role'] ?? null)) {
+            logout_user();
+            return null;
+        }
+    }
+
+    return $user;
 }
 
 function is_logged_in(): bool
 {
-    return isset($_SESSION['user']['id'], $_SESSION['user']['role']);
+    return current_user() !== null;
 }
 
 function login_user(array $userRow): void

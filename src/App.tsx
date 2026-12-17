@@ -71,6 +71,7 @@ type SocialLinks = {
   facebook_url: string;
   youtube_url: string;
 };
+type SiteContent = Record<string, string>;
 type SiteSettings = {
   brand_name: string;
   official_whatsapp: string;
@@ -78,6 +79,11 @@ type SiteSettings = {
   tiktok_handle: string;
   bank_info: string;
   livechat_greeting: string;
+  logo_url: string;
+  poster_url: string;
+  primary_color: string;
+  secondary_color: string;
+  content: SiteContent;
   social_links: SocialLinks;
 };
 type PublicTestimonial = {
@@ -123,6 +129,12 @@ function isPublicCatalog(value: unknown): value is PublicCatalogResponse {
   const validSettings = isRecord(data.settings)
     && ["brand_name", "official_whatsapp", "instagram_handle", "tiktok_handle", "bank_info", "livechat_greeting"]
       .every((key) => typeof data.settings[key] === "string")
+    && typeof data.settings.logo_url === "string"
+    && typeof data.settings.poster_url === "string"
+    && typeof data.settings.primary_color === "string" && /^#[\da-f]{6}$/i.test(data.settings.primary_color)
+    && typeof data.settings.secondary_color === "string" && /^#[\da-f]{6}$/i.test(data.settings.secondary_color)
+    && isRecord(data.settings.content)
+    && Object.keys(defaultSiteContent).every((key) => typeof data.settings.content[key] === "string")
     && isRecord(data.settings.social_links)
     && ["tiktok_url", "instagram_url", "telegram_url", "facebook_url", "youtube_url"]
       .every((key) => typeof data.settings.social_links[key] === "string");
@@ -155,7 +167,111 @@ const socialPlatforms = [
   { key: "youtube_url", label: "YouTube", icon: Youtube },
 ] as const;
 
-function SocialChatWidget({ settings }: { settings: SiteSettings }) {
+const defaultSiteContent: SiteContent = {
+  seo_title: "MIMI JOKI — Teman Perjalanan Akademikmu",
+  seo_description: "Konsultasikan layanan olah data, presentasi, formatting dokumen, dan pendampingan tugas akademik bersama MIMI JOKI.",
+  nav_services: "Layanan",
+  nav_process: "Cara kerja",
+  nav_about: "Tentang kami",
+  nav_faq: "FAQ",
+  nav_login: "Masuk",
+  nav_register: "Daftar",
+  announcement_cta: "Konsultasi WhatsApp",
+  announcement_text: "Teman terbaik untuk perjalanan akademikmu",
+  hero_eyebrow: "PARTNER AKADEMIK ANDALANMU",
+  hero_title: "Ide hebatmu,",
+  hero_highlight: "jadi karya",
+  hero_title_suffix: "yang nyata.",
+  hero_description: "Dari olah data sampai persiapan sidang, Mimi siap menemani proses akademikmu dengan layanan yang teliti, personal, dan tepat waktu.",
+  hero_primary_label: "Jelajahi layanan",
+  hero_secondary_label: "Kenali cara kerja",
+  hero_proof_title: "Teman belajar yang bisa diandalkan",
+  hero_proof_subtitle: "Proses transparan, hasil berkualitas",
+  hero_scroll_label: "SCROLL UNTUK JELAJAHI",
+  trust1_title: "Privasi terjaga",
+  trust1_body: "Data dan diskusimu aman",
+  trust2_title: "Tepat waktu",
+  trust2_body: "Timeline jelas sejak awal",
+  trust3_title: "Komunikasi mudah",
+  trust3_body: "Update progres berkala",
+  trust4_title: "Revisi tersedia",
+  trust4_body: "Sesuai kuota tiap paket",
+  services_eyebrow: "PILIH YANG KAMU BUTUHKAN",
+  services_all_label: "Semua layanan",
+  services_title: "Bantuan yang pas,",
+  services_highlight: "di setiap langkah.",
+  services_description: "Setiap perjalanan punya tantangan berbeda. Pilih layanan yang paling sesuai, lalu ceritakan kebutuhanmu ke Mimi.",
+  pricing_note: "Harga dapat menyesuaikan tingkat kesulitan dan kebutuhan. Konsultasi dulu, gratis kok.",
+  process_eyebrow: "GAMPANG, KAN?",
+  process_title: "Mulai dari cerita,",
+  process_highlight: "selesai dengan lega.",
+  process_description: "Nggak perlu bingung harus mulai dari mana. Kami temani langkah demi langkah.",
+  step1_title: "Ceritakan kebutuhanmu",
+  step1_body: "Pilih layanan, sampaikan detail tugas, deadline, dan ekspektasimu.",
+  step2_title: "Sepakati detail & harga",
+  step2_body: "Kami bantu tentukan paket, estimasi pengerjaan, dan biaya yang transparan.",
+  step3_title: "Terima hasil terbaik",
+  step3_body: "Pantau progres, berikan masukan, dan terima hasil sesuai kesepakatan.",
+  about_eyebrow: "KENALAN DENGAN MIMI",
+  about_title_prefix: "Kamu tetap",
+  about_title_middle: "jadi",
+  about_highlight: "tokoh utama.",
+  about_description: "Mimi Joki hadir sebagai teman diskusi dan pendamping akademik—membantu merapikan ide, mengolah data, dan menyiapkan presentasi agar kamu bisa melangkah lebih percaya diri.",
+  about_link_label: "Kenali proses kami",
+  about_value1_title: "Personal",
+  about_value1_body: "Setiap kebutuhan didengar dan dibahas satu per satu.",
+  about_value2_title: "Transparan",
+  about_value2_body: "Detail biaya, waktu, dan revisi disepakati di awal.",
+  about_value3_title: "Bertanggung jawab",
+  about_value3_body: "Privasi dan komunikasi jadi bagian dari layanan.",
+  testimonial_eyebrow: "CERITA DARI PELANGGAN",
+  testimonial_title: "Pengalaman yang",
+  testimonial_highlight: "dibagikan bersama.",
+  testimonial_description: "Ulasan pelanggan yang telah menyelesaikan pesanan dan disetujui untuk ditampilkan.",
+  cta_eyebrow: "SIAP MULAI?",
+  cta_title: "Deadline makin dekat?",
+  cta_highlight: "Jangan hadapi sendiri.",
+  cta_description: "Ceritakan kebutuhanmu. Kita cari solusi yang paling pas, bareng-bareng.",
+  cta_button_label: "Konsultasi WhatsApp",
+  modal_eyebrow: "MULAI KONSULTASI",
+  modal_title: "Yuk, mulai pesan.",
+  modal_selected_label: "Pilihanmu:",
+  modal_description: "Masuk atau buat akun pelanggan untuk mengisi brief, deadline, skema pembayaran, dan memantau progres pesananmu.",
+  modal_button_label: "Lanjutkan pesanan",
+  modal_close_label: "Tutup",
+  chat_title: "Konsultasi dengan Mimi",
+  chat_availability: "WhatsApp · balas sesuai jam operasional",
+  chat_close_label: "Tutup panel chat",
+  chat_message_label: "Pesanmu",
+  chat_message_placeholder: "Ceritakan kebutuhanmu...",
+  chat_send_label: "Kirim melalui WhatsApp",
+  chat_unavailable: "Nomor WhatsApp belum tersedia. Silakan coba lagi nanti.",
+  chat_follow_label: "Ikuti kami",
+  chat_toggle_label: "Konsultasi",
+  faq_eyebrow: "MASIH ADA PERTANYAAN?",
+  faq_title: "Yang sering",
+  faq_highlight: "ditanyain.",
+  faq_description: "Belum menemukan jawabannya? Mulai konsultasi dan ceritakan kebutuhanmu.",
+  faq_contact_label: "Hubungi Mimi",
+  faq1_question: "Layanan apa saja yang tersedia?",
+  faq1_answer: "Mimi menyediakan bantuan skripsi dan tugas akhir, olah data statistik SPSS, pembuatan slide presentasi, formatting dokumen, serta tugas kuliah harian.",
+  faq2_question: "Bagaimana cara menentukan harga?",
+  faq2_answer: "Harga awal tercantum di katalog. Biaya final dikonfirmasi setelah kebutuhan, tingkat kesulitan, dan deadline dibahas bersama.",
+  faq3_question: "Apakah saya bisa meminta revisi?",
+  faq3_answer: "Setiap paket memiliki kuota revisi yang tercantum di detail layanan. Sampaikan catatanmu dalam periode pengerjaan yang disepakati.",
+  faq4_question: "Bagaimana dengan pembayaran?",
+  faq4_answer: "Skema pembayaran—termasuk opsi DP 50% atau pembayaran penuh—dibahas saat konfirmasi pesanan. Bukti pembayaran akan diverifikasi oleh admin.",
+  faq5_question: "Apakah data dan identitas saya aman?",
+  faq5_answer: "Privasi pelanggan kami jaga. Informasi tugas hanya digunakan untuk keperluan konsultasi dan pengerjaan pesanan.",
+  footer_description: "Menemani proses akademikmu,\nsatu langkah demi satu langkah.",
+  footer_explore_label: "Jelajahi",
+  footer_help_label: "Bantuan",
+  footer_payment_label: "Pembayaran",
+  footer_copyright: "Dibuat dengan sepenuh hati.",
+  footer_closing: "Belajar bareng, bertumbuh bareng",
+};
+
+function SocialChatWidget({ settings, content }: { settings: SiteSettings; content: SiteContent }) {
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState("");
   const phone = settings.official_whatsapp.replace(/\D/g, "");
@@ -164,20 +280,20 @@ function SocialChatWidget({ settings }: { settings: SiteSettings }) {
     : "";
 
   return (
-    <aside className="social-chat-widget" aria-label="Konsultasi dan sosial media MIMI JOKI">
+    <aside className="social-chat-widget" aria-label={`${content.chat_title} dan sosial media ${settings.brand_name}`}>
       {isOpen && <section className="social-chat-panel" aria-label="Panel konsultasi WhatsApp">
         <div className="social-chat-heading">
           <span className="chat-online-dot" />
-          <div><strong>Konsultasi dengan Mimi</strong><small>WhatsApp · balas sesuai jam operasional</small></div>
-          <button type="button" onClick={() => setIsOpen(false)} aria-label="Tutup panel chat"><X size={17} /></button>
+          <div><strong>{content.chat_title}</strong><small>{content.chat_availability}</small></div>
+          <button type="button" onClick={() => setIsOpen(false)} aria-label={content.chat_close_label}><X size={17} /></button>
         </div>
         <p className="social-chat-greeting">{settings.livechat_greeting}</p>
-        <label className="social-chat-label" htmlFor="quick-chat-message">Pesanmu</label>
-        <textarea id="quick-chat-message" rows={3} maxLength={1000} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Ceritakan kebutuhanmu..." />
+        <label className="social-chat-label" htmlFor="quick-chat-message">{content.chat_message_label}</label>
+        <textarea id="quick-chat-message" rows={3} maxLength={1000} value={message} onChange={(event) => setMessage(event.target.value)} placeholder={content.chat_message_placeholder} />
         {waUrl
-          ? <a className="social-chat-send" href={waUrl} target="_blank" rel="noreferrer"><MessageCircle size={16} /> Kirim melalui WhatsApp</a>
-          : <p className="social-chat-unavailable">Nomor WhatsApp belum tersedia. Silakan coba lagi nanti.</p>}
-        <div className="social-chat-divider"><span>Ikuti kami</span></div>
+          ? <a className="social-chat-send" href={waUrl} target="_blank" rel="noreferrer"><MessageCircle size={16} /> {content.chat_send_label}</a>
+          : <p className="social-chat-unavailable">{content.chat_unavailable}</p>}
+        <div className="social-chat-divider"><span>{content.chat_follow_label}</span></div>
         <div className="social-chat-links">
           {phone && <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" aria-label="WhatsApp"><MessageCircle /></a>}
           {socialPlatforms.map(({ key, label, icon: Icon }) => settings.social_links[key]
@@ -185,9 +301,9 @@ function SocialChatWidget({ settings }: { settings: SiteSettings }) {
             : null)}
         </div>
       </section>}
-      <button className="social-chat-toggle" type="button" onClick={() => setIsOpen(!isOpen)} aria-expanded={isOpen} aria-label={isOpen ? "Tutup konsultasi" : "Mulai konsultasi"}>
+      <button className="social-chat-toggle" type="button" onClick={() => setIsOpen(!isOpen)} aria-expanded={isOpen} aria-label={isOpen ? content.chat_close_label : content.chat_title}>
         {isOpen ? <X size={23} /> : <MessageCircle size={23} />}
-        {!isOpen && <span>Konsultasi</span>}
+        {!isOpen && <span>{content.chat_toggle_label}</span>}
       </button>
     </aside>
   );
@@ -207,6 +323,11 @@ function App() {
     tiktok_handle: "@jasajokimu2026",
     bank_info: "",
     livechat_greeting: "Halo! Ada yang bisa kami bantu terkait tugas atau skripsi Anda?",
+    logo_url: "/logo-mimi-joki.svg",
+    poster_url: "/poster-mimi-joki.png",
+    primary_color: "#376d57",
+    secondary_color: "#285543",
+    content: defaultSiteContent,
     social_links: { tiktok_url: "", instagram_url: "", telegram_url: "", facebook_url: "", youtube_url: "" },
   });
   const [testimonials, setTestimonials] = useState<PublicTestimonial[]>([]);
@@ -223,7 +344,9 @@ function App() {
           return {
             id: entry.id,
             title: entry.name,
-            short: fallback?.short ?? entry.name,
+            short: fallback && fallback.title === entry.name
+              ? fallback.short
+              : entry.name.length > 20 ? `${entry.name.slice(0, 19)}…` : entry.name,
             icon: fallback?.icon ?? Sparkles,
           };
         });
@@ -254,6 +377,26 @@ function App() {
       });
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    document.documentElement.style.setProperty("--green", siteSettings.primary_color);
+    document.documentElement.style.setProperty("--green-dark", siteSettings.secondary_color);
+    document.title = siteSettings.content.seo_title;
+    document.querySelector<HTMLMetaElement>('meta[name="description"]')
+      ?.setAttribute("content", siteSettings.content.seo_description);
+    document.querySelector<HTMLMetaElement>('meta[property="og:title"]')
+      ?.setAttribute("content", siteSettings.content.seo_title);
+    document.querySelector<HTMLMetaElement>('meta[property="og:description"]')
+      ?.setAttribute("content", siteSettings.content.seo_description);
+    document.querySelector<HTMLMetaElement>('meta[property="og:site_name"]')
+      ?.setAttribute("content", siteSettings.brand_name);
+  }, [
+    siteSettings.primary_color,
+    siteSettings.secondary_color,
+    siteSettings.content.seo_title,
+    siteSettings.content.seo_description,
+    siteSettings.brand_name,
+  ]);
+  const content = siteSettings.content;
   const visiblePackages = useMemo(
     () => catalogPackages.filter((item) => activeCategory === "all" || item.category === activeCategory),
     [activeCategory, catalogPackages],
@@ -269,68 +412,66 @@ function App() {
     <div className="site-shell">
       <div className="announcement">
         <Sparkles size={14} />
-        <span>Teman terbaik untuk perjalanan akademikmu</span>
-        <a href={whatsappUrl} target="_blank" rel="noreferrer">Konsultasi WhatsApp <ArrowRight size={13} /></a>
+        <span>{content.announcement_text}</span>
+        <a href={whatsappUrl} target="_blank" rel="noreferrer">{content.announcement_cta} <ArrowRight size={13} /></a>
       </div>
 
       <header className="site-header">
         <a href="#beranda" className="brand" aria-label="MIMI JOKI, beranda">
-          <img className="brand-logo" src={`${appBasePath}/logo-mimi-joki.png`} alt="" />
+          <img className="brand-logo" src={`${appBasePath}${siteSettings.logo_url}`} alt="" />
           <span className="brand-name">{siteSettings.brand_name.replace(/\s+/g, "").toLowerCase().startsWith("mimijoki") ? <>mimi<span>joki</span></> : siteSettings.brand_name}</span>
         </a>
         <button className="mobile-menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "Tutup menu" : "Buka menu"}>
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
         <nav className={menuOpen ? "main-nav is-open" : "main-nav"}>
-          <a onClick={() => setMenuOpen(false)} href="#layanan">Layanan</a>
-          <a onClick={() => setMenuOpen(false)} href="#cara-kerja">Cara kerja</a>
-          <a onClick={() => setMenuOpen(false)} href="#tentang">Tentang kami</a>
-          <a onClick={() => setMenuOpen(false)} href="#faq">FAQ</a>
-          <a onClick={() => setMenuOpen(false)} href={`${appBasePath}/login.php`}>Masuk</a>
-          <a className="nav-cta" onClick={() => setMenuOpen(false)} href={`${appBasePath}/register.php`}>Daftar <ArrowUpRight size={15} /></a>
+          <a onClick={() => setMenuOpen(false)} href="#layanan">{content.nav_services}</a>
+          <a onClick={() => setMenuOpen(false)} href="#cara-kerja">{content.nav_process}</a>
+          <a onClick={() => setMenuOpen(false)} href="#tentang">{content.nav_about}</a>
+          <a onClick={() => setMenuOpen(false)} href="#faq">{content.nav_faq}</a>
+          <a onClick={() => setMenuOpen(false)} href={`${appBasePath}/login.php`}>{content.nav_login}</a>
+          <a className="nav-cta" onClick={() => setMenuOpen(false)} href={`${appBasePath}/register.php`}>{content.nav_register} <ArrowUpRight size={15} /></a>
         </nav>
       </header>
 
       <main>
         <section className="hero-section" id="beranda">
           <div className="hero-copy">
-            <div className="eyebrow"><span className="eyebrow-dot" /> PARTNER AKADEMIK ANDALANMU</div>
-            <h1>Ide hebatmu,<br /><span>jadi karya</span> yang nyata.</h1>
-            <p className="hero-description">
-              Dari olah data sampai persiapan sidang, Mimi siap menemani proses akademikmu dengan layanan yang teliti, personal, dan tepat waktu.
-            </p>
+            <div className="eyebrow"><span className="eyebrow-dot" /> {content.hero_eyebrow}</div>
+            <h1>{content.hero_title}<br /><span>{content.hero_highlight}</span> {content.hero_title_suffix}</h1>
+            <p className="hero-description">{content.hero_description}</p>
             <div className="hero-actions">
-              <a className="button button-primary" href="#layanan">Jelajahi layanan <ArrowRight size={17} /></a>
-              <a className="button button-quiet" href="#cara-kerja"><span className="play-icon"><ArrowDown size={14} /></span> Kenali cara kerja</a>
+              <a className="button button-primary" href="#layanan">{content.hero_primary_label} <ArrowRight size={17} /></a>
+              <a className="button button-quiet" href="#cara-kerja"><span className="play-icon"><ArrowDown size={14} /></span> {content.hero_secondary_label}</a>
             </div>
             <div className="hero-proof">
               <div className="avatar-stack" aria-hidden="true"><span>R</span><span>A</span><span>N</span><span>+</span></div>
-              <div><strong>Teman belajar yang bisa diandalkan</strong><small>Proses transparan, hasil berkualitas</small></div>
+              <div><strong>{content.hero_proof_title}</strong><small>{content.hero_proof_subtitle}</small></div>
             </div>
           </div>
 
           <div className="hero-art poster-art">
-            <a href={`${appBasePath}/poster-mimi-joki.png`} target="_blank" rel="noreferrer" aria-label="Buka poster layanan MIMI JOKI ukuran penuh">
-              <img src={`${appBasePath}/poster-mimi-joki.png`} alt="Poster layanan MIMI JOKI: layanan skripsi, olah data statistik, pembuatan presentasi, formatting dokumen, tugas kuliah, harga, revisi, dan kontak WhatsApp" />
+            <a href={`${appBasePath}${siteSettings.poster_url}`} target="_blank" rel="noreferrer" aria-label={`Buka poster layanan ${siteSettings.brand_name} ukuran penuh`}>
+              <img src={`${appBasePath}${siteSettings.poster_url}`} alt={`Poster layanan ${siteSettings.brand_name}`} />
             </a>
           </div>
-          <a className="scroll-cue" href="#layanan"><span /> SCROLL UNTUK JELAJAHI</a>
+          <a className="scroll-cue" href="#layanan"><span /> {content.hero_scroll_label}</a>
         </section>
 
         <section className="trust-strip" aria-label="Keunggulan layanan">
-          <div><ShieldCheck /><span><b>Privasi terjaga</b><small>Data dan diskusimu aman</small></span></div>
-          <div><Clock3 /><span><b>Tepat waktu</b><small>Timeline jelas sejak awal</small></span></div>
-          <div><MessageCircle /><span><b>Komunikasi mudah</b><small>Update progres berkala</small></span></div>
-          <div><Check /><span><b>Revisi tersedia</b><small>Sesuai kuota tiap paket</small></span></div>
+          <div><ShieldCheck /><span><b>{content.trust1_title}</b><small>{content.trust1_body}</small></span></div>
+          <div><Clock3 /><span><b>{content.trust2_title}</b><small>{content.trust2_body}</small></span></div>
+          <div><MessageCircle /><span><b>{content.trust3_title}</b><small>{content.trust3_body}</small></span></div>
+          <div><Check /><span><b>{content.trust4_title}</b><small>{content.trust4_body}</small></span></div>
         </section>
 
         <section className="services-section section-wrap" id="layanan">
           <div className="section-heading">
-            <div><div className="eyebrow"><span className="eyebrow-dot" /> PILIH YANG KAMU BUTUHKAN</div><h2>Bantuan yang pas,<br /><span>di setiap langkah.</span></h2></div>
-            <p>Setiap perjalanan punya tantangan berbeda. Pilih layanan yang paling sesuai, lalu ceritakan kebutuhanmu ke Mimi.</p>
+            <div><div className="eyebrow"><span className="eyebrow-dot" /> {content.services_eyebrow}</div><h2>{content.services_title}<br /><span>{content.services_highlight}</span></h2></div>
+            <p>{content.services_description}</p>
           </div>
           <div className="category-list" role="tablist" aria-label="Filter kategori layanan">
-            <button className={activeCategory === "all" ? "category-chip active" : "category-chip"} onClick={() => setActiveCategory("all")} role="tab" aria-selected={activeCategory === "all"}>Semua layanan <span>{catalogPackages.length}</span></button>
+            <button className={activeCategory === "all" ? "category-chip active" : "category-chip"} onClick={() => setActiveCategory("all")} role="tab" aria-selected={activeCategory === "all"}>{content.services_all_label} <span>{catalogPackages.length}</span></button>
             {catalogCategories.map((category) => <button key={category.id} className={activeCategory === category.id ? "category-chip active" : "category-chip"} onClick={() => setActiveCategory(category.id)} role="tab" aria-selected={activeCategory === category.id}><category.icon size={15} />{category.short}</button>)}
           </div>
           <div className="package-grid">
@@ -346,30 +487,48 @@ function App() {
               </article>;
             })}
           </div>
-          <p className="pricing-note">{catalogWarning || "Harga dapat menyesuaikan tingkat kesulitan dan kebutuhan. Konsultasi dulu, gratis kok."}</p>
+          <p className="pricing-note">{catalogWarning || content.pricing_note}</p>
         </section>
 
         <section className="process-section" id="cara-kerja">
           <div className="section-wrap">
-            <div className="process-intro"><div className="eyebrow"><span className="eyebrow-dot" /> GAMPANG, KAN?</div><h2>Mulai dari cerita,<br /><span>selesai dengan lega.</span></h2><p>Nggak perlu bingung harus mulai dari mana. Kami temani langkah demi langkah.</p></div>
+            <div className="process-intro"><div className="eyebrow"><span className="eyebrow-dot" /> {content.process_eyebrow}</div><h2>{content.process_title}<br /><span>{content.process_highlight}</span></h2><p>{content.process_description}</p></div>
             <div className="steps-grid">
-              <article className="step-card"><div className="step-number">01<span>.</span></div><div className="step-illustration step-chat"><MessageCircle size={25} /><i /><i /><i /></div><h3>Ceritakan kebutuhanmu</h3><p>Pilih layanan, sampaikan detail tugas, deadline, dan ekspektasimu.</p></article>
-              <article className="step-card"><div className="step-number">02<span>.</span></div><div className="step-illustration step-check"><FileCheck2 size={26} /><span><Check size={13} /></span></div><h3>Sepakati detail & harga</h3><p>Kami bantu tentukan paket, estimasi pengerjaan, dan biaya yang transparan.</p></article>
-              <article className="step-card"><div className="step-number">03<span>.</span></div><div className="step-illustration step-finish"><Sparkles size={26} /><span>✓</span></div><h3>Terima hasil terbaik</h3><p>Pantau progres, berikan masukan, dan terima hasil sesuai kesepakatan.</p></article>
+              <article className="step-card"><div className="step-number">01<span>.</span></div><div className="step-illustration step-chat"><MessageCircle size={25} /><i /><i /><i /></div><h3>{content.step1_title}</h3><p>{content.step1_body}</p></article>
+              <article className="step-card"><div className="step-number">02<span>.</span></div><div className="step-illustration step-check"><FileCheck2 size={26} /><span><Check size={13} /></span></div><h3>{content.step2_title}</h3><p>{content.step2_body}</p></article>
+              <article className="step-card"><div className="step-number">03<span>.</span></div><div className="step-illustration step-finish"><Sparkles size={26} /><span>✓</span></div><h3>{content.step3_title}</h3><p>{content.step3_body}</p></article>
             </div>
           </div>
         </section>
 
         <section className="about-section section-wrap" id="tentang">
-          <div className="about-stamp"><span>m.</span><small>YOUR ACADEMIC<br />BUDDY</small></div>
-          <div className="about-copy"><div className="eyebrow"><span className="eyebrow-dot" /> KENALAN DENGAN MIMI</div><h2>Kamu tetap<br />jadi <span>tokoh utama.</span></h2><p>Mimi Joki hadir sebagai teman diskusi dan pendamping akademik—membantu merapikan ide, mengolah data, dan menyiapkan presentasi agar kamu bisa melangkah lebih percaya diri.</p><a href="#cara-kerja" className="text-link">Kenali proses kami <ArrowRight size={16} /></a></div>
-          <div className="about-values"><div><span>01</span><b>Personal</b><p>Setiap kebutuhan didengar dan dibahas satu per satu.</p></div><div><span>02</span><b>Transparan</b><p>Detail biaya, waktu, dan revisi disepakati di awal.</p></div><div><span>03</span><b>Bertanggung jawab</b><p>Privasi dan komunikasi jadi bagian dari layanan.</p></div></div>
+          <div className="about-stamp">
+            <svg className="about-illustration" viewBox="0 0 220 220" role="img" aria-labelledby="about-illustration-title">
+              <title id="about-illustration-title">Ilustrasi perjalanan akademik bersama MIMI JOKI</title>
+              <circle cx="110" cy="110" r="103" fill="#f1f5ee" stroke="#dce5d8" />
+              <circle cx="110" cy="110" r="91" fill="none" stroke="#e5ebe1" strokeDasharray="2 6" />
+              <path d="M37 78c10-8 19-9 27-4-7 8-16 10-27 4Zm6-14c10 2 15 7 16 15-9-1-15-6-16-15Z" fill="#91ab8c" />
+              <path d="m177 49 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z" fill="#d89a6b" />
+              <path d="m47 111 2.5 5.5L55 119l-5.5 2.5L47 127l-2.5-5.5L39 119l5.5-2.5L47 111Z" fill="#d89a6b" />
+              <rect x="48" y="146" width="124" height="19" rx="5" fill="#e9b88f" />
+              <path d="M58 146h104v5H58z" fill="#f4d0ad" />
+              <rect x="56" y="128" width="111" height="20" rx="5" fill="#719278" />
+              <path d="M66 128h91v5H66z" fill="#9db49a" />
+              <path d="M52 91c22-8 43-5 58 8 15-13 36-16 58-8v44c-22-8-43-5-58 8-15-13-36-16-58-8V91Z" fill="#fffdf7" stroke="#6b8c70" strokeWidth="2" strokeLinejoin="round" />
+              <path d="M110 99v44M64 101c13-4 26-3 37 2m-37 7c12-3 23-2 34 2m-34 7c10-2 20-1 29 2m57-18c-13-4-26-3-37 2m37 7c-12-3-23-2-34 2m34 7c-10-2-20-1-29 2" fill="none" stroke="#c9d6c5" strokeWidth="2" strokeLinecap="round" />
+              <path d="m153 86 8-12 8 5-8 12-10 5 2-10Z" fill="#d89a6b" stroke="#fffdf7" strokeWidth="2" strokeLinejoin="round" />
+              <text x="110" y="181" textAnchor="middle" fill="#55775c" fontFamily="Manrope, sans-serif" fontSize="9" fontWeight="800" letterSpacing="2">MIMI JOKI</text>
+              <text x="110" y="192" textAnchor="middle" fill="#8a9b88" fontFamily="Manrope, sans-serif" fontSize="6" fontWeight="700" letterSpacing="1.5">YOUR ACADEMIC BUDDY</text>
+            </svg>
+          </div>
+          <div className="about-copy"><div className="eyebrow"><span className="eyebrow-dot" /> {content.about_eyebrow}</div><h2>{content.about_title_prefix}<br />{content.about_title_middle} <span>{content.about_highlight}</span></h2><p>{content.about_description}</p><a href="#cara-kerja" className="text-link">{content.about_link_label} <ArrowRight size={16} /></a></div>
+          <div className="about-values"><div><span>01</span><b>{content.about_value1_title}</b><p>{content.about_value1_body}</p></div><div><span>02</span><b>{content.about_value2_title}</b><p>{content.about_value2_body}</p></div><div><span>03</span><b>{content.about_value3_title}</b><p>{content.about_value3_body}</p></div></div>
         </section>
 
         {testimonials.length > 0 && <section className="testimonials-section section-wrap" id="testimoni">
           <div className="section-heading">
-            <div><div className="eyebrow"><span className="eyebrow-dot" /> CERITA DARI PELANGGAN</div><h2>Pengalaman yang<br /><span>dibagikan bersama.</span></h2></div>
-            <p>Ulasan pelanggan yang telah menyelesaikan pesanan dan disetujui untuk ditampilkan.</p>
+            <div><div className="eyebrow"><span className="eyebrow-dot" /> {content.testimonial_eyebrow}</div><h2>{content.testimonial_title}<br /><span>{content.testimonial_highlight}</span></h2></div>
+            <p>{content.testimonial_description}</p>
           </div>
           <div className="testimonials-grid">
             {testimonials.map((testimonial, index) => <article className="testimonial-card" key={`${testimonial.package_title}-${index}`}>
@@ -382,44 +541,49 @@ function App() {
 
         <section className="cta-section">
           <div className="cta-pattern" />
-          <div className="cta-content"><div className="eyebrow"><span className="eyebrow-dot" /> SIAP MULAI?</div><h2>Deadline makin dekat?<br /><span>Jangan hadapi sendiri.</span></h2><p>Ceritakan kebutuhanmu. Kita cari solusi yang paling pas, bareng-bareng.</p><a className="button button-light" href={whatsappUrl} target="_blank" rel="noreferrer">Konsultasi WhatsApp <ArrowRight size={17} /></a></div>
-          <div className="cta-doodle"><span>m.</span><i>✳</i><small>YOU’VE<br />GOT THIS!</small></div>
+          <div className="cta-content"><div className="eyebrow"><span className="eyebrow-dot" /> {content.cta_eyebrow}</div><h2>{content.cta_title}<br /><span>{content.cta_highlight}</span></h2><p>{content.cta_description}</p><a className="button button-light" href={whatsappUrl} target="_blank" rel="noreferrer">{content.cta_button_label} <ArrowRight size={17} /></a></div>
+          <div className="cta-progress-card" role="img" aria-label="Ilustrasi progres pesanan: konsultasi selesai, pengerjaan berlangsung, lalu hasil siap ditinjau">
+            <div className="progress-card-heading"><div><span>PERJALANAN PESANAN</span><strong>Progres bertahap</strong></div><i><Check size={17} /></i></div>
+            <div className="progress-card-status"><span>Dalam pengerjaan</span><b>70%</b></div>
+            <div className="progress-card-track"><span /></div>
+            <div className="progress-card-steps">
+              <div className="is-complete"><i><Check size={12} /></i><span><b>Konsultasi</b><small>Kebutuhan disepakati</small></span></div>
+              <div className="is-current"><i>02</i><span><b>Pengerjaan</b><small>Proses sedang berjalan</small></span></div>
+              <div><i>03</i><span><b>Hasil & revisi</b><small>Siap ditinjau bersama</small></span></div>
+            </div>
+          </div>
         </section>
 
         <section className="faq-section section-wrap" id="faq">
-          <div className="faq-heading"><div className="eyebrow"><span className="eyebrow-dot" /> MASIH ADA PERTANYAAN?</div><h2>Yang sering<br /><span>ditanyain.</span></h2><p>Belum menemukan jawabannya? Mulai konsultasi dan ceritakan kebutuhanmu.</p><a className="text-link" href="#layanan">Hubungi Mimi <ArrowRight size={16} /></a></div>
+          <div className="faq-heading"><div className="eyebrow"><span className="eyebrow-dot" /> {content.faq_eyebrow}</div><h2>{content.faq_title}<br /><span>{content.faq_highlight}</span></h2><p>{content.faq_description}</p><a className="text-link" href="#layanan">{content.faq_contact_label} <ArrowRight size={16} /></a></div>
           <div className="faq-list">
-            <details><summary>Layanan apa saja yang tersedia?<span>+</span></summary><p>Mimi menyediakan bantuan skripsi dan tugas akhir, olah data statistik SPSS, pembuatan slide presentasi, formatting dokumen, serta tugas kuliah harian.</p></details>
-            <details><summary>Bagaimana cara menentukan harga?<span>+</span></summary><p>Harga awal tercantum di katalog. Biaya final dikonfirmasi setelah kebutuhan, tingkat kesulitan, dan deadline dibahas bersama.</p></details>
-            <details><summary>Apakah saya bisa meminta revisi?<span>+</span></summary><p>Setiap paket memiliki kuota revisi yang tercantum di detail layanan. Sampaikan catatanmu dalam periode pengerjaan yang disepakati.</p></details>
-            <details><summary>Bagaimana dengan pembayaran?<span>+</span></summary><p>Skema pembayaran—termasuk opsi DP 50% atau pembayaran penuh—dibahas saat konfirmasi pesanan. Bukti pembayaran akan diverifikasi oleh admin.</p></details>
-            <details><summary>Apakah data dan identitas saya aman?<span>+</span></summary><p>Privasi pelanggan kami jaga. Informasi tugas hanya digunakan untuk keperluan konsultasi dan pengerjaan pesanan.</p></details>
+            {[1, 2, 3, 4, 5].map((number) => <details key={number}><summary>{content[`faq${number}_question`]}<span>+</span></summary><p>{content[`faq${number}_answer`]}</p></details>)}
           </div>
         </section>
       </main>
 
       <footer className="site-footer">
-        <div className="footer-main"><a href="#beranda" className="brand"><span className="brand-mark">m<span>.</span></span><span className="brand-name">{siteSettings.brand_name.replace(/\s+/g, "").toLowerCase().startsWith("mimijoki") ? <>mimi<span>joki</span></> : siteSettings.brand_name}</span></a><p>Menemani proses akademikmu,<br />satu langkah demi satu langkah.</p><a className="footer-social" href={whatsappUrl} target="_blank" rel="noreferrer" aria-label="Mulai konsultasi WhatsApp"><MessageCircle size={17} /></a></div>
-        <div className="footer-links"><div><b>Jelajahi</b><a href="#layanan">Layanan</a><a href="#cara-kerja">Cara kerja</a><a href="#tentang">Tentang kami</a></div><div><b>Bantuan</b><a href="#faq">Pertanyaan umum</a><a href={whatsappUrl} target="_blank" rel="noreferrer">Konsultasi WhatsApp</a>{socialPlatforms.map(({ key, label }) => siteSettings.social_links[key] ? <a key={key} href={siteSettings.social_links[key]} target="_blank" rel="noreferrer">{label}</a> : null)}</div>{siteSettings.bank_info && !siteSettings.bank_info.toLowerCase().startsWith("silakan atur") && <div><b>Pembayaran</b><p>{siteSettings.bank_info}</p></div>}</div>
-        <div className="footer-bottom"><span>© 2026 MIMI JOKI. Dibuat dengan sepenuh hati.</span><span>Belajar bareng, bertumbuh bareng <span className="footer-heart">♥</span></span></div>
+        <div className="footer-main"><a href="#beranda" className="brand"><img className="brand-logo" src={`${appBasePath}${siteSettings.logo_url}`} alt="" /><span className="brand-name">{siteSettings.brand_name.replace(/\s+/g, "").toLowerCase().startsWith("mimijoki") ? <>mimi<span>joki</span></> : siteSettings.brand_name}</span></a><p style={{ whiteSpace: "pre-line" }}>{content.footer_description}</p><a className="footer-social" href={whatsappUrl} target="_blank" rel="noreferrer" aria-label="Mulai konsultasi WhatsApp"><MessageCircle size={17} /></a></div>
+        <div className="footer-links"><div><b>{content.footer_explore_label}</b><a href="#layanan">{content.nav_services}</a><a href="#cara-kerja">{content.nav_process}</a><a href="#tentang">{content.nav_about}</a></div><div><b>{content.footer_help_label}</b><a href="#faq">{content.nav_faq}</a><a href={whatsappUrl} target="_blank" rel="noreferrer">{content.cta_button_label}</a>{socialPlatforms.map(({ key, label }) => siteSettings.social_links[key] ? <a key={key} href={siteSettings.social_links[key]} target="_blank" rel="noreferrer">{label}</a> : null)}</div>{siteSettings.bank_info && !siteSettings.bank_info.toLowerCase().startsWith("silakan atur") && <div><b>{content.footer_payment_label}</b><p>{siteSettings.bank_info}</p></div>}</div>
+        <div className="footer-bottom"><span>© {new Date().getFullYear()} {siteSettings.brand_name}. {content.footer_copyright}</span><span>{content.footer_closing} <span className="footer-heart">♥</span></span></div>
       </footer>
 
       {selectedPackage && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeOrder(); }}>
         <section className="order-modal" role="dialog" aria-modal="true" aria-labelledby="order-title">
-          <button className="modal-close" onClick={closeOrder} aria-label="Tutup"><X size={19} /></button>
-          <div className="eyebrow"><span className="eyebrow-dot" /> MULAI KONSULTASI</div>
-          <h2 id="order-title">Yuk, mulai pesan.</h2>
-          <p className="modal-selected">Pilihanmu: <b>{selectedPackage.name}</b> · {displayPrice(selectedPackage)}</p>
-          <p className="modal-description">Masuk atau buat akun pelanggan untuk mengisi brief, deadline, skema pembayaran, dan memantau progres pesananmu.</p>
+          <button className="modal-close" onClick={closeOrder} aria-label={content.modal_close_label}><X size={19} /></button>
+          <div className="eyebrow"><span className="eyebrow-dot" /> {content.modal_eyebrow}</div>
+          <h2 id="order-title">{content.modal_title}</h2>
+          <p className="modal-selected">{content.modal_selected_label} <b>{selectedPackage.name}</b> · {displayPrice(selectedPackage)}</p>
+          <p className="modal-description">{content.modal_description}</p>
           <div className="modal-actions">
-            <a className="button button-primary" href={`${appBasePath}/user/order_create.php?package_id=${selectedPackage.id}`}>Lanjutkan pesanan <ArrowRight size={16} /></a>
+            <a className="button button-primary" href={`${appBasePath}/user/order_create.php?package_id=${selectedPackage.id}`}>{content.modal_button_label} <ArrowRight size={16} /></a>
             <a className="modal-register-link" href={`${appBasePath}/user/wa_consult.php?package_id=${selectedPackage.id}`}>Konsultasi via WhatsApp</a>
             <a className="modal-register-link" href={`${appBasePath}/register.php?next=${encodeURIComponent(`${appBasePath}/user/order_create.php?package_id=${selectedPackage.id}`)}`}>Belum punya akun? Daftar</a>
           </div>
           <small className="modal-disclaimer"><ShieldCheck size={14} /> Detail kebutuhanmu hanya digunakan untuk konsultasi.</small>
         </section>
       </div>}
-      <SocialChatWidget settings={siteSettings} />
+      <SocialChatWidget settings={siteSettings} content={content} />
     </div>
   );
 }

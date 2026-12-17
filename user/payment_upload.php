@@ -31,19 +31,44 @@ if (!$order) {
 
 $bankInfo = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'bank_info' LIMIT 1")
     ->fetchColumn();
-$bankInfo = is_string($bankInfo) && $bankInfo !== ''
-    ? $bankInfo
-    : 'Hubungi Mimi untuk informasi rekening pembayaran.';
+$bankInfo = is_string($bankInfo) ? trim($bankInfo) : '';
+$bankInfoConfigured = $bankInfo !== '' && !in_array($bankInfo, [
+    'Hubungi Mimi untuk informasi rekening pembayaran.',
+    'Silakan atur nama bank, nomor rekening, dan atas nama di panel Super Admin.',
+], true);
+$paymentSettings = [];
+$paymentSettingsQuery = $pdo->query(
+    "SELECT setting_key, setting_value FROM site_settings
+     WHERE setting_key IN ('qris_image', 'qris_info')"
+);
+foreach ($paymentSettingsQuery->fetchAll() as $setting) {
+    $paymentSettings[$setting['setting_key']] = (string) $setting['setting_value'];
+}
+$qrisConfigured = !empty($paymentSettings['qris_image']);
 $error = '';
 $flash = '';
 $eligible = [];
 $paidAmount = (float) $order['paid_amount'];
-$remainingAmount = (float) $order['remaining_amount'];
-$quotedAmount = (float) $order['quoted_price'];
+$awaitingQuoteApproval = $order['quote_status'] === 'awaiting_customer';
+$remainingAmount = $awaitingQuoteApproval
+    ? (float) $order['quote_amount']
+    : (float) $order['remaining_amount'];
+$quotedAmount = $awaitingQuoteApproval
+    ? (float) $order['quote_amount']
+    : (float) $order['quoted_price'];
+$isCancelled = $order['work_status'] === 'cancelled';
+$quoteReady = in_array($order['quote_status'], ['not_required', 'accepted'], true);
 $isPending = $order['payment_status'] === 'pending_verification';
 $isPaid = $order['payment_status'] === 'paid' && $remainingAmount <= 0;
+$pageMessage = input_string($_GET, 'quote') === 'accepted'
+    ? 'Penawaran disetujui. Kamu dapat melanjutkan pembayaran.'
+    : '';
+if (isset($_SESSION['quote_accept_error']) && is_string($_SESSION['quote_accept_error'])) {
+    $error = $_SESSION['quote_accept_error'];
+    unset($_SESSION['quote_accept_error']);
+}
 
-if (!$isPending && !$isPaid && $remainingAmount > 0) {
+if ($quoteReady && !$isCancelled && !$isPending && !$isPaid && $remainingAmount > 0) {
     if ($paidAmount <= 0) {
         if ($order['payment_scheme'] === 'dp_50') {
             $eligible['dp'] = round($quotedAmount * 0.5, 2);
@@ -56,12 +81,21 @@ if (!$isPending && !$isPaid && $remainingAmount > 0) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
+    $action = input_string($_POST, 'action');
     $paymentType = input_string($_POST, 'payment_type');
     $amountInput = input_string($_POST, 'amount');
     $amount = filter_var($amountInput, FILTER_VALIDATE_FLOAT);
 
-    if ($isPending) {
+    if ($action !== 'submit_payment') {
+        $error = 'Aksi pembayaran tidak valid. Muat ulang halaman dan coba kembali.';
+    } elseif ($isCancelled) {
+        $error = 'Pesanan dibatalkan; pembayaran baru tidak tersedia.';
+    } elseif (!$quoteReady) {
+        $error = 'Tunggu hingga Admin mengirim penawaran dan penawaran tersebut disetujui sebelum membayar.';
+    } elseif ($isPending) {
         $error = 'Bukti pembayaran sebelumnya masih menunggu verifikasi.';
+    } elseif (!$bankInfoConfigured && !$qrisConfigured) {
+        $error = 'Metode pembayaran belum tersedia. Hubungi admin sebelum melakukan pembayaran.';
     } elseif ($isPaid || $eligible === []) {
         $error = 'Tidak ada pembayaran yang perlu dikirim untuk pesanan ini.';
     } elseif (!isset($eligible[$paymentType]) || !is_float($amount) && !is_int($amount)
@@ -78,6 +112,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $lockOrder->execute(['id' => $orderId, 'user_id' => $user['id']]);
             $currentOrder = $lockOrder->fetch();
             if (!$currentOrder
+                || $currentOrder['work_status'] === 'cancelled'
+                || !in_array($currentOrder['quote_status'], ['not_required', 'accepted'], true)
                 || $currentOrder['payment_status'] === 'pending_verification'
                 || $currentOrder['payment_status'] === 'paid'
                 || (float) $currentOrder['remaining_amount'] <= 0) {
@@ -158,22 +194,59 @@ $paymentHistory = $historyQuery->fetchAll();
 render_page_start('Unggah bukti pembayaran');
 ?>
 <section class="content-card order-form">
-  <div class="content-heading"><div><div class="eyebrow">PEMBAYARAN PESANAN</div><h1>Unggah bukti transfer.</h1><p><?= h($order['order_code']) ?> · <?= h($order['package_title']) ?></p></div><a class="secondary-link" href="<?= h(app_url('user/dashboard.php')) ?>">Kembali</a></div>
+  <div class="content-heading"><div><div class="eyebrow">PEMBAYARAN PESANAN</div><h1>Bayar pesanan</h1><p><?= h($order['order_code']) ?> · <?= h($order['package_title']) ?></p></div><a class="secondary-link" href="<?= h(app_url('user/dashboard.php')) ?>">Kembali</a></div>
   <?php if ($flash !== ''): ?><div class="alert-success" role="status"><?= h($flash) ?></div><?php endif; ?>
   <?php if ($error !== ''): ?><div class="alert-error" role="alert"><?= h($error) ?></div><?php endif; ?>
+  <?php if ($pageMessage !== ''): ?><div class="alert-success" role="status"><?= h($pageMessage) ?></div><?php endif; ?>
   <div class="payment-summary">
-    <div><span>Total pesanan</span><strong>Rp<?= h(number_format($quotedAmount, 0, ',', '.')) ?></strong></div>
+    <div><span>Total pesanan</span><strong><?= $order['quote_status'] === 'pending' ? 'Menunggu penawaran' : 'Rp' . h(number_format($quotedAmount, 0, ',', '.')) ?></strong></div>
     <div><span>Sudah dibayar</span><strong>Rp<?= h(number_format($paidAmount, 0, ',', '.')) ?></strong></div>
-    <div><span>Sisa pembayaran</span><strong>Rp<?= h(number_format($remainingAmount, 0, ',', '.')) ?></strong></div>
+    <div><span>Sisa pembayaran</span><strong><?= $order['quote_status'] === 'pending' ? 'Menunggu penawaran' : 'Rp' . h(number_format($remainingAmount, 0, ',', '.')) ?></strong></div>
   </div>
-  <div class="bank-card"><span>INFORMASI REKENING</span><p><?= nl2br(h($bankInfo)) ?></p></div>
-  <?php if ($isPending): ?>
+  <?php if ($quoteReady && $bankInfoConfigured): ?>
+    <div class="bank-card"><span>INFORMASI REKENING</span><p><?= nl2br(h($bankInfo)) ?></p></div>
+  <?php endif; ?>
+  <?php if ($quoteReady && $qrisConfigured): ?>
+    <div class="qris-payment-card">
+      <div><span class="qris-heading">BAYAR DENGAN QRIS</span>
+        <p><?= nl2br(h(trim($paymentSettings['qris_info'] ?? '') ?: 'Scan QRIS resmi ini, masukkan nominal persis seperti sisa tagihan di atas, lalu unggah bukti pembayaran.')) ?></p>
+        <p class="file-help">QRIS statis tidak mengonfirmasi pembayaran otomatis. Bukti akan diperiksa dan diverifikasi oleh Super Admin.</p>
+      </div>
+      <img src="<?= h(app_url('public-media.php?asset=qris')) ?>" alt="Kode QRIS resmi untuk pembayaran MIMI JOKI" loading="lazy">
+    </div>
+  <?php endif; ?>
+  <?php if ($quoteReady && !$bankInfoConfigured && !$qrisConfigured): ?>
+    <div class="bank-card bank-card-unconfigured" role="status">
+      <span>METODE PEMBAYARAN BELUM TERSEDIA</span>
+      <p>Rekening dan QRIS belum tersedia. Demi keamanan, jangan melakukan pembayaran sebelum Super Admin mengatur metode pembayaran resmi.</p>
+    </div>
+  <?php endif; ?>
+  <?php if ($isCancelled): ?>
+    <div class="alert-error" role="status">Pesanan dibatalkan; pembayaran baru tidak tersedia. Hubungi Super Admin jika terdapat bukti pembayaran yang masih menunggu verifikasi.</div>
+  <?php elseif ($order['quote_status'] === 'pending'): ?>
+    <div class="alert-success" role="status">Admin sedang menyiapkan harga final. Belum ada pembayaran yang perlu dikirim.</div>
+  <?php elseif ($order['quote_status'] === 'awaiting_customer'): ?>
+    <div class="bank-card">
+      <span>PENAWARAN HARGA DARI ADMIN</span>
+      <p>Harga final: <strong>Rp<?= h(number_format((float) $order['quote_amount'], 0, ',', '.')) ?></strong></p>
+      <?php if (!empty($order['quote_note'])): ?><p><?= nl2br(h($order['quote_note'])) ?></p><?php endif; ?>
+      <p class="file-help">Ingin mendiskusikan penawaran? <a class="download-link" href="<?= h(app_url('order_chat.php?order_id=' . (int) $orderId)) ?>">Hubungi Admin lewat diskusi pesanan</a>.</p>
+      <form method="post" action="<?= h(app_url('user/quote_accept.php')) ?>">
+        <?= csrf_field() ?>
+        <input type="hidden" name="order_id" value="<?= (int) $orderId ?>">
+        <button class="primary-button" type="submit">Setujui penawaran &amp; lanjut bayar</button>
+      </form>
+    </div>
+  <?php elseif ($isPending): ?>
     <div class="alert-success" role="status">Bukti pembayaran sedang menunggu verifikasi. Tunggu hasil pemeriksaan sebelum mengirim pembayaran berikutnya.</div>
   <?php elseif ($isPaid): ?>
     <div class="alert-success" role="status">Pembayaran pesanan ini sudah lunas dan terverifikasi.</div>
+  <?php elseif (!$bankInfoConfigured && !$qrisConfigured): ?>
+    <div class="alert-error" role="status">Pembayaran belum dapat dikirim sampai rekening atau QRIS resmi dikonfigurasi.</div>
   <?php elseif ($eligible !== []): ?>
     <form method="post" enctype="multipart/form-data" class="form-stack">
       <?= csrf_field() ?>
+      <input type="hidden" name="action" value="submit_payment">
       <input type="hidden" name="order_id" value="<?= (int) $orderId ?>">
       <label class="form-field">Jenis pembayaran
         <select name="payment_type" id="payment-type" required>
@@ -183,14 +256,14 @@ render_page_start('Unggah bukti pembayaran');
           <?php endforeach; ?>
         </select>
       </label>
-      <label class="form-field">Nominal transfer (Rp)
+      <label class="form-field">Nominal pembayaran (Rp)
         <input type="number" name="amount" id="payment-amount" min="1" step="0.01" value="<?= h(number_format((float) reset($eligible), 2, '.', '')) ?>" required>
       </label>
-      <label class="form-field">Bukti transfer
+      <label class="form-field">Bukti pembayaran
         <input type="file" name="proof_file" accept=".jpg,.jpeg,.png,.pdf" required>
-        <span class="file-help">JPG, PNG, atau PDF. Maksimal 10 MB.</span>
+        <span class="file-help">Unggah bukti transfer bank atau pembayaran QRIS: JPG, PNG, atau PDF. Maksimal 10 MB. Pembayaran diverifikasi manual.</span>
       </label>
-      <button class="primary-button" type="submit">Kirim bukti untuk diverifikasi</button>
+      <button class="primary-button" type="submit">Kirim bukti pembayaran</button>
     </form>
     <script>
       document.getElementById('payment-type')?.addEventListener('change', (event) => {

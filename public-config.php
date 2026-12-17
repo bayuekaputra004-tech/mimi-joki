@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/site_content.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -23,14 +24,18 @@ try {
          ORDER BY c.sort_order ASC, p.base_price ASC, p.id ASC'
     )->fetchAll();
     $settings = [];
-    foreach ($pdo->query(
-        "SELECT setting_key, setting_value FROM site_settings
-         WHERE setting_key IN (
-            'brand_name', 'official_whatsapp', 'instagram_handle', 'tiktok_handle', 'bank_info',
-            'tiktok_url', 'instagram_url', 'telegram_url', 'facebook_url', 'youtube_url',
-            'livechat_greeting'
-         )"
-    )->fetchAll() as $setting) {
+    $contentDefaults = site_content_defaults();
+    $settingKeys = array_merge(array_keys($contentDefaults), [
+        'brand_name', 'official_whatsapp', 'instagram_handle', 'tiktok_handle', 'bank_info',
+        'tiktok_url', 'instagram_url', 'telegram_url', 'facebook_url', 'youtube_url',
+        'livechat_greeting', 'site_logo', 'site_poster', 'site_primary_color', 'site_secondary_color',
+    ]);
+    $settingPlaceholders = implode(',', array_fill(0, count($settingKeys), '?'));
+    $settingsQuery = $pdo->prepare(
+        "SELECT setting_key, setting_value FROM site_settings WHERE setting_key IN ({$settingPlaceholders})"
+    );
+    $settingsQuery->execute($settingKeys);
+    foreach ($settingsQuery->fetchAll() as $setting) {
         $settings[$setting['setting_key']] = $setting['setting_value'];
     }
     $socialHostAllowlist = [
@@ -99,6 +104,15 @@ try {
             'tiktok_handle' => $settings['tiktok_handle'] ?? '',
             'bank_info' => $settings['bank_info'] ?? '',
             'livechat_greeting' => $settings['livechat_greeting'] ?? 'Halo! Ada yang bisa kami bantu terkait tugas atau skripsi Anda?',
+            'logo_url' => !empty($settings['site_logo']) ? '/public-media.php?asset=logo' : '/logo-mimi-joki.svg',
+            'poster_url' => !empty($settings['site_poster']) ? '/public-media.php?asset=poster' : '/poster-mimi-joki.png',
+            'primary_color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($settings['site_primary_color'] ?? ''))
+                ? strtolower($settings['site_primary_color'])
+                : '#376d57',
+            'secondary_color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($settings['site_secondary_color'] ?? ''))
+                ? strtolower($settings['site_secondary_color'])
+                : '#285543',
+            'content' => array_merge($contentDefaults, array_intersect_key($settings, $contentDefaults)),
             'social_links' => $safeSocialUrls,
         ],
         'testimonials' => array_map(static fn(array $testimonial): array => [

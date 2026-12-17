@@ -5,13 +5,8 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/audit.php';
+require_once __DIR__ . '/../includes/input.php';
 require_once __DIR__ . '/../includes/view.php';
-
-function catalog_character_length(string $value): int
-{
-    $count = preg_match_all('/./us', $value);
-    return $count === false ? PHP_INT_MAX : $count;
-}
 
 require_role(['super_admin']);
 $user = current_user();
@@ -25,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'add_category') {
             $name = trim(input_string($_POST, 'category_name'));
             $sortOrder = filter_var(input_string($_POST, 'sort_order'), FILTER_VALIDATE_INT);
-            if ($name === '' || catalog_character_length($name) > 100
+            if ($name === '' || text_character_length($name) > 100
                 || !is_int($sortOrder) || $sortOrder < 0 || $sortOrder > 10000) {
                 throw new RuntimeException('Nama kategori dan urutan wajib diisi dengan nilai yang valid.');
             }
@@ -54,6 +49,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $categoryId = (int) $pdo->lastInsertId();
             log_activity($pdo, (int) $user['id'], 'add_category', 'service_categories', $categoryId, ['name' => $name]);
             $flash = 'Kategori berhasil ditambahkan.';
+        } elseif ($action === 'edit_category') {
+            $categoryId = filter_var(input_string($_POST, 'category_id'), FILTER_VALIDATE_INT);
+            $name = trim(input_string($_POST, 'category_name'));
+            $sortOrder = filter_var(input_string($_POST, 'sort_order'), FILTER_VALIDATE_INT);
+            if (!is_int($categoryId) || $categoryId <= 0 || $name === ''
+                || text_character_length($name) > 100
+                || !is_int($sortOrder) || $sortOrder < 0 || $sortOrder > 10000) {
+                throw new RuntimeException('Nama kategori dan urutan wajib diisi dengan nilai yang valid.');
+            }
+            $update = $pdo->prepare(
+                'UPDATE service_categories SET name = :name, sort_order = :sort_order WHERE id = :id'
+            );
+            $update->execute(['name' => $name, 'sort_order' => $sortOrder, 'id' => $categoryId]);
+            if ($update->rowCount() !== 1) {
+                $exists = $pdo->prepare('SELECT id FROM service_categories WHERE id = :id');
+                $exists->execute(['id' => $categoryId]);
+                if (!$exists->fetchColumn()) {
+                    throw new RuntimeException('Kategori tidak ditemukan.');
+                }
+            }
+            log_activity($pdo, (int) $user['id'], 'edit_category', 'service_categories', $categoryId);
+            $flash = 'Kategori berhasil diperbarui.';
         } elseif ($action === 'toggle_category') {
             $categoryId = filter_var(input_string($_POST, 'category_id'), FILTER_VALIDATE_INT);
             if (!is_int($categoryId) || $categoryId <= 0) {
@@ -81,8 +98,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $feeValid = preg_match('/^\d{1,3}(?:\.\d{1,2})?$/', $feeText) === 1;
 
             if (!is_int($categoryId) || $categoryId <= 0 || $title === ''
-                || catalog_character_length($title) > 150
-                || strlen($description) > 20000 || catalog_character_length($unitLabel) > 60
+                || text_character_length($title) > 150
+                || text_character_length($description) > 20000 || text_character_length($unitLabel) > 60
                 || !in_array($priceType, ['fixed', 'starting_from', 'range'], true)
                 || !$baseValid || (float) $baseText <= 0
                 || !$maxValid || ($maxText !== '' && (float) $maxText <= 0)
@@ -131,6 +148,75 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'base_price' => (float) $baseText,
             ]);
             $flash = 'Paket layanan berhasil ditambahkan.';
+        } elseif ($action === 'edit_package') {
+            $packageId = filter_var(input_string($_POST, 'package_id'), FILTER_VALIDATE_INT);
+            $categoryId = filter_var(input_string($_POST, 'category_id'), FILTER_VALIDATE_INT);
+            $title = trim(input_string($_POST, 'title'));
+            $description = trim(input_string($_POST, 'description'));
+            $priceType = input_string($_POST, 'price_type');
+            $baseText = input_string($_POST, 'base_price');
+            $maxText = input_string($_POST, 'max_price');
+            $feeText = input_string($_POST, 'default_admin_fee_percent');
+            $revisions = filter_var(input_string($_POST, 'max_revisions'), FILTER_VALIDATE_INT);
+            $unitLabel = trim(input_string($_POST, 'unit_label'));
+            $baseValid = preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $baseText) === 1;
+            $maxValid = $maxText === '' || preg_match('/^\d{1,10}(?:\.\d{1,2})?$/', $maxText) === 1;
+            $feeValid = preg_match('/^\d{1,3}(?:\.\d{1,2})?$/', $feeText) === 1;
+            if (!is_int($packageId) || $packageId <= 0
+                || !is_int($categoryId) || $categoryId <= 0 || $title === ''
+                || text_character_length($title) > 150
+                || text_character_length($description) > 20000 || text_character_length($unitLabel) > 60
+                || !in_array($priceType, ['fixed', 'starting_from', 'range'], true)
+                || !$baseValid || (float) $baseText <= 0
+                || !$maxValid || ($maxText !== '' && (float) $maxText <= 0)
+                || !$feeValid || (float) $feeText > 100
+                || !is_int($revisions) || $revisions < 0 || $revisions > 100) {
+                throw new RuntimeException('Periksa kembali nama paket, harga, fee, dan kuota revisi.');
+            }
+            $maxPrice = $maxText === '' ? null : (float) $maxText;
+            if ($priceType === 'range' && ($maxPrice === null || $maxPrice < (float) $baseText)) {
+                throw new RuntimeException('Harga maksimum wajib diisi dan tidak boleh lebih rendah dari harga dasar.');
+            }
+            if ($priceType !== 'range') {
+                $maxPrice = null;
+            }
+            $categoryCheck = $pdo->prepare('SELECT id FROM service_categories WHERE id = :id AND is_active = 1');
+            $categoryCheck->execute(['id' => $categoryId]);
+            if (!$categoryCheck->fetchColumn()) {
+                throw new RuntimeException('Pilih kategori yang aktif.');
+            }
+            $update = $pdo->prepare(
+                'UPDATE service_packages
+                 SET category_id = :category_id, title = :title, price_type = :price_type,
+                     base_price = :base_price, max_price = :max_price, max_revisions = :max_revisions,
+                     default_admin_fee_percent = :fee_percent, unit_label = :unit_label, description = :description
+                 WHERE id = :id'
+            );
+            $update->execute([
+                'category_id' => $categoryId,
+                'title' => $title,
+                'price_type' => $priceType,
+                'base_price' => (float) $baseText,
+                'max_price' => $maxPrice,
+                'max_revisions' => $revisions,
+                'fee_percent' => (float) $feeText,
+                'unit_label' => $unitLabel === '' ? null : $unitLabel,
+                'description' => $description === '' ? null : $description,
+                'id' => $packageId,
+            ]);
+            if ($update->rowCount() === 0) {
+                $exists = $pdo->prepare('SELECT id FROM service_packages WHERE id = :id');
+                $exists->execute(['id' => $packageId]);
+                if (!$exists->fetchColumn()) {
+                    throw new RuntimeException('Paket layanan tidak ditemukan.');
+                }
+            }
+            log_activity($pdo, (int) $user['id'], 'edit_package', 'service_packages', $packageId, [
+                'title' => $title,
+                'category_id' => $categoryId,
+                'base_price' => (float) $baseText,
+            ]);
+            $flash = 'Paket layanan berhasil diperbarui.';
         } elseif ($action === 'toggle_package') {
             $packageId = filter_var(input_string($_POST, 'package_id'), FILTER_VALIDATE_INT);
             if (!is_int($packageId) || $packageId <= 0) {
@@ -248,13 +334,25 @@ render_page_start('Kelola katalog');
           <td><?= h($category['name']) ?></td><td><?= h($category['slug']) ?></td>
           <td><?= (int) $category['sort_order'] ?></td>
           <td><span class="status-badge <?= (int) $category['is_active'] === 1 ? 'status-success' : 'status-danger' ?>"><?= (int) $category['is_active'] === 1 ? 'Aktif' : 'Nonaktif' ?></span></td>
-          <td><form method="post" class="inline-action"><?= csrf_field() ?><input type="hidden" name="action" value="toggle_category"><input type="hidden" name="category_id" value="<?= (int) $category['id'] ?>"><button class="small-action" type="submit"><?= (int) $category['is_active'] === 1 ? 'Nonaktifkan' : 'Aktifkan' ?></button></form></td>
+          <td>
+            <details class="catalog-edit">
+              <summary>Edit</summary>
+              <form method="post" class="form-stack">
+                <?= csrf_field() ?><input type="hidden" name="action" value="edit_category"><input type="hidden" name="category_id" value="<?= (int) $category['id'] ?>">
+                <label class="form-field">Nama kategori<input name="category_name" maxlength="100" value="<?= h($category['name']) ?>" required></label>
+                <label class="form-field">Urutan tampil<input type="number" name="sort_order" min="0" max="10000" value="<?= (int) $category['sort_order'] ?>" required></label>
+                <button class="small-action" type="submit">Simpan kategori</button>
+              </form>
+            </details>
+            <form method="post" class="inline-action"><?= csrf_field() ?><input type="hidden" name="action" value="toggle_category"><input type="hidden" name="category_id" value="<?= (int) $category['id'] ?>"><button class="small-action" type="submit"><?= (int) $category['is_active'] === 1 ? 'Nonaktifkan' : 'Aktifkan' ?></button></form>
+          </td>
         </tr>
       <?php endforeach; ?></tbody>
     </table>
   </div>
 
   <h2 class="history-heading">Paket layanan</h2>
+  <p class="file-help">Kategori atau paket yang sudah dipakai pesanan tidak dihapus; nonaktifkan untuk menyembunyikannya. Perubahan nama kategori/paket terlihat pada riwayat pesanan, sementara harga kesepakatan pesanan tetap tersimpan.</p>
   <div class="table-wrap">
     <table class="order-table">
       <thead><tr><th>Paket</th><th>Kategori</th><th>Harga</th><th>Fee admin</th><th>Revisi</th><th>Status</th><th>Aksi</th></tr></thead>
@@ -266,7 +364,33 @@ render_page_start('Kelola katalog');
           <td><?= h(number_format((float) $package['default_admin_fee_percent'], 2, ',', '.')) ?>%</td>
           <td><?= (int) $package['max_revisions'] ?>x</td>
           <td><span class="status-badge <?= (int) $package['is_active'] === 1 ? 'status-success' : 'status-danger' ?>"><?= (int) $package['is_active'] === 1 ? 'Aktif' : 'Nonaktif' ?></span></td>
-          <td><form method="post" class="inline-action"><?= csrf_field() ?><input type="hidden" name="action" value="toggle_package"><input type="hidden" name="package_id" value="<?= (int) $package['id'] ?>"><button class="small-action" type="submit"><?= (int) $package['is_active'] === 1 ? 'Nonaktifkan' : 'Aktifkan' ?></button></form></td>
+          <td>
+            <details class="catalog-edit">
+              <summary>Edit paket</summary>
+              <form method="post" class="form-stack">
+                <?= csrf_field() ?><input type="hidden" name="action" value="edit_package"><input type="hidden" name="package_id" value="<?= (int) $package['id'] ?>">
+                <label class="form-field">Kategori
+                  <select name="category_id" required>
+                    <?php foreach ($categories as $categoryOption): if ((int) $categoryOption['is_active'] === 1): ?>
+                      <option value="<?= (int) $categoryOption['id'] ?>" <?= (int) $package['category_id'] === (int) $categoryOption['id'] ? 'selected' : '' ?>><?= h($categoryOption['name']) ?></option>
+                    <?php endif; endforeach; ?>
+                  </select>
+                </label>
+                <label class="form-field">Nama paket<input name="title" maxlength="150" value="<?= h($package['title']) ?>" required></label>
+                <div class="form-grid">
+                  <label class="form-field">Tipe harga<select name="price_type"><option value="fixed" <?= $package['price_type'] === 'fixed' ? 'selected' : '' ?>>Tetap</option><option value="starting_from" <?= $package['price_type'] === 'starting_from' ? 'selected' : '' ?>>Mulai dari</option><option value="range" <?= $package['price_type'] === 'range' ? 'selected' : '' ?>>Rentang</option></select></label>
+                  <label class="form-field">Harga dasar (Rp)<input type="number" name="base_price" min="1" step="0.01" value="<?= h($package['base_price']) ?>" required></label>
+                  <label class="form-field">Harga maksimum (Rp)<input type="number" name="max_price" min="1" step="0.01" value="<?= h($package['max_price']) ?>"></label>
+                  <label class="form-field">Fee admin (%)<input type="number" name="default_admin_fee_percent" min="0" max="100" step="0.01" value="<?= h($package['default_admin_fee_percent']) ?>" required></label>
+                  <label class="form-field">Kuota revisi<input type="number" name="max_revisions" min="0" max="100" value="<?= (int) $package['max_revisions'] ?>" required></label>
+                  <label class="form-field">Label satuan<input name="unit_label" maxlength="60" value="<?= h($package['unit_label']) ?>"></label>
+                </div>
+                <label class="form-field">Deskripsi<textarea name="description" maxlength="20000" rows="3"><?= h($package['description']) ?></textarea></label>
+                <button class="small-action" type="submit">Simpan paket</button>
+              </form>
+            </details>
+            <form method="post" class="inline-action"><?= csrf_field() ?><input type="hidden" name="action" value="toggle_package"><input type="hidden" name="package_id" value="<?= (int) $package['id'] ?>"><button class="small-action" type="submit"><?= (int) $package['is_active'] === 1 ? 'Nonaktifkan' : 'Aktifkan' ?></button></form>
+          </td>
         </tr>
       <?php endforeach; ?></tbody>
     </table>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">Logo MIMI JOKI</title>
+  <desc id="description">Huruf m bergaya buku terbuka dengan aksen bintang hangat.</desc>
+  <path d="M92 356V220c0-55 82-68 112-19 9 14 13 31 13 52v103m0-112c0-83 121-92 143-20 5 15 7 30 7 48v84"
+        fill="none" stroke="#376d57" stroke-linecap="round" stroke-linejoin="round" stroke-width="54"/>
+  <path d="m402 111 12 27 27 12-27 12-12 27-12-27-27-12 27-12z" fill="#e6a16c"/>
+  <circle cx="389" cy="323" r="13" fill="#e6a16c"/>
+</svg>

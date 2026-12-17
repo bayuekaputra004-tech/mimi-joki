@@ -183,12 +183,18 @@ function mj_notify_order_created(PDO $pdo, array $orderData): bool
     $packageTitle = htmlspecialchars((string) ($orderData['package_title'] ?? '-'), ENT_QUOTES, 'UTF-8');
     $topic = htmlspecialchars((string) ($orderData['topic_title'] ?? '-'), ENT_QUOTES, 'UTF-8');
     $amount = 'Rp ' . number_format((float) ($orderData['total_amount'] ?? 0), 0, ',', '.');
+    $quotePending = !empty($orderData['quote_pending']);
     $safeName = htmlspecialchars($customerName, ENT_QUOTES, 'UTF-8');
     $subject = 'Konfirmasi pesanan ' . $orderCode . ' — MIMI JOKI';
+    $priceSummary = $quotePending
+        ? 'Harga final: menunggu penawaran Admin'
+        : "Total: <strong>{$amount}</strong>";
     $html = "<p>Halo <strong>{$safeName}</strong>, pesananmu sudah tercatat.</p>"
         . "<p>Kode: <strong>{$orderCode}</strong><br>Paket: {$packageTitle}<br>"
-        . "Topik: {$topic}<br>Total: <strong>{$amount}</strong></p>"
-        . '<p>Silakan pantau pembayaran dan progres dari dashboard pelanggan.</p>';
+        . "Topik: {$topic}<br>{$priceSummary}</p>"
+        . ($quotePending
+            ? '<p>Admin akan mengirim penawaran harga final. Kamu dapat meninjau dan menyetujuinya dari dashboard sebelum membayar.</p>'
+            : '<p>Silakan pantau pembayaran dan progres dari dashboard pelanggan.</p>');
     $sentToCustomer = mj_send_mail(
         $pdo,
         (string) ($orderData['customer_email'] ?? ''),
@@ -209,7 +215,9 @@ function mj_notify_order_created(PDO $pdo, array $orderData): bool
         $config['official_email'],
         $config['smtp_from_name'],
         '[Pesanan baru] ' . $orderCode,
-        "<p>Pesanan baru dari {$safeName} ({$safeEmail}).</p><p>Kode {$orderCode} · {$packageTitle} · {$amount}</p>"
+        "<p>Pesanan baru dari {$safeName} ({$safeEmail}).</p><p>Kode {$orderCode} · {$packageTitle} · "
+        . ($quotePending ? 'menunggu penawaran harga final' : $amount)
+        . '</p>'
     );
 
     return $sentToCustomer && $sentToAdmin;

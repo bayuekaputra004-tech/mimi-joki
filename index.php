@@ -19,8 +19,8 @@ if ($basePath !== '' && !preg_match('#^(/[A-Za-z0-9._~-]+)+$#', $basePath)) {
     exit('Konfigurasi MIMI_BASE_PATH tidak valid.');
 }
 $html = str_replace(
-    ['src="/assets/', 'href="/assets/', 'href="/logo-mimi-joki.png"'],
-    ['src="' . $basePath . '/build/assets/', 'href="' . $basePath . '/build/assets/', 'href="' . $basePath . '/logo-mimi-joki.png"'],
+    ['src="/assets/', 'href="/assets/', 'href="/logo-mimi-joki.svg"'],
+    ['src="' . $basePath . '/build/assets/', 'href="' . $basePath . '/build/assets/', 'href="' . $basePath . '/logo-mimi-joki.svg"'],
     $html
 );
 $baseMeta = '<meta name="mimi-base-path" content="' . htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') . '">';

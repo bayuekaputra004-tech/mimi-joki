@@ -5,6 +5,7 @@ require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/auth.php';
 require_once __DIR__ . '/includes/csrf.php';
 require_once __DIR__ . '/includes/audit.php';
+require_once __DIR__ . '/includes/input.php';
 require_once __DIR__ . '/includes/view.php';
 
 require_login();
@@ -42,7 +43,7 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $message = trim(input_string($_POST, 'message'));
-    if ($message === '' || strlen($message) > 5000) {
+    if ($message === '' || text_character_length($message) > 5000) {
         $error = 'Pesan wajib diisi dan maksimal 5.000 karakter.';
     } else {
         $internal = !$isOwner && input_string($_POST, 'is_internal') === '1' ? 1 : 0;
@@ -76,6 +77,11 @@ $messageSql .= ' ORDER BY m.created_at ASC, m.id ASC';
 $messageQuery = $pdo->prepare($messageSql);
 $messageQuery->execute(['order_id' => $orderId]);
 $messages = $messageQuery->fetchAll();
+$roleLabels = [
+    'user' => 'Pelanggan',
+    'admin' => 'Admin',
+    'super_admin' => 'Super Admin',
+];
 $backPath = $isOwner ? 'user/dashboard.php'
     : ($isSuperAdmin ? 'superadmin/dashboard.php' : 'admin/dashboard.php');
 
@@ -84,6 +90,13 @@ render_page_start('Diskusi pesanan');
 <section class="content-card chat-card">
   <div class="content-heading"><div><div class="eyebrow">DISKUSI PESANAN</div><h1><?= h($order['order_code']) ?></h1><p><?= h($order['package_title']) ?> · <?= h($order['topic_title']) ?></p></div><a class="secondary-link" href="<?= h(app_url($backPath)) ?>">Kembali</a></div>
   <?php if ($error !== ''): ?><div class="alert-error" role="alert"><?= h($error) ?></div><?php endif; ?>
+  <div class="chat-audience-note" role="note">
+    <?php if ($isOwner): ?>
+      Pesan di sini dapat dibaca Admin yang menangani pesanan dan Super Admin. Catatan internal tim tidak ditampilkan kepada pelanggan.
+    <?php else: ?>
+      Pesan biasa dapat dibaca pelanggan, Admin, dan Super Admin. Untuk koordinasi khusus tim, tandai pesan sebagai internal sebelum mengirim.
+    <?php endif; ?>
+  </div>
   <div class="chat-box" aria-live="polite">
     <?php if ($messages === []): ?><div class="empty-state">Belum ada pesan. Mulai diskusi di bawah ini.</div>
     <?php else: foreach ($messages as $message):
@@ -91,7 +104,7 @@ render_page_start('Diskusi pesanan');
         $internal = (int) $message['is_internal'] === 1;
     ?>
       <article class="chat-message <?= $isMine ? 'chat-mine' : '' ?> <?= $internal ? 'chat-internal' : '' ?>">
-        <div class="chat-message-head"><strong><?= h($message['full_name']) ?><?= $internal ? ' · Catatan internal tim' : '' ?></strong><time><?= h(date('d M Y H:i', strtotime($message['created_at']))) ?></time></div>
+        <div class="chat-message-head"><strong><?= h($message['full_name']) ?> · <?= h($roleLabels[$message['role']] ?? 'Anggota') ?><?= $internal ? ' · Catatan internal tim' : '' ?></strong><time><?= h(date('d M Y H:i', strtotime($message['created_at']))) ?></time></div>
         <p><?= nl2br(h($message['message'])) ?></p>
       </article>
     <?php endforeach; endif; ?>
@@ -103,7 +116,7 @@ render_page_start('Diskusi pesanan');
       <textarea name="message" maxlength="5000" rows="3" placeholder="Tulis pesan untuk pesanan ini..." required><?= h(input_string($_POST, 'message')) ?></textarea>
     </label>
     <div class="chat-form-bottom">
-      <?php if (!$isOwner): ?><label class="internal-toggle"><input type="checkbox" name="is_internal" value="1"> Catatan internal (tidak terlihat pelanggan)</label><?php else: ?><span class="file-help">Diskusi hanya dapat dilihat oleh pelanggan dan tim yang menangani.</span><?php endif; ?>
+      <?php if (!$isOwner): ?><label class="internal-toggle"><input type="checkbox" name="is_internal" value="1"> Internal tim saja (Admin dan Super Admin; tidak terlihat pelanggan)</label><?php else: ?><span class="file-help">Pesan Anda akan terlihat oleh Admin yang ditugaskan dan Super Admin.</span><?php endif; ?>
       <button class="primary-button" type="submit">Kirim pesan</button>
     </div>
   </form>

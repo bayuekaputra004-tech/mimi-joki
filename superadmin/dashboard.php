@@ -32,15 +32,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RuntimeException('Akun tim tidak ditemukan atau tidak aktif.');
                 }
             }
+            $hasAdmin = $adminId === null ? 0 : 1;
             $assign = $pdo->prepare(
                 "UPDATE orders
                  SET assigned_admin_id = :admin_id,
-                     work_status = IF(:has_admin = 1 AND work_status = 'new', 'assigned', work_status)
+                     work_status = CASE
+                         WHEN :has_admin = 1 AND work_status = 'new' THEN 'assigned'
+                         WHEN :unassign = 1 AND work_status = 'assigned' THEN 'new'
+                         ELSE work_status
+                     END
                  WHERE id = :order_id"
             );
             $assign->execute([
                 'admin_id' => $adminId,
-                'has_admin' => $adminId === null ? 0 : 1,
+                'has_admin' => $hasAdmin,
+                'unassign' => $hasAdmin === 0 ? 1 : 0,
                 'order_id' => $orderId,
             ]);
             if ($assign->rowCount() === 0) {
@@ -70,6 +76,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $order = $orderQuery->fetch();
             if (!$order || $order['payment_status'] !== 'pending_verification') {
                 throw new RuntimeException('Pesanan tidak memiliki pembayaran yang sedang menunggu verifikasi.');
+            }
+            if ($decision === 'verify' && $order['work_status'] === 'cancelled') {
+                throw new RuntimeException('Pembayaran pesanan yang dibatalkan tidak dapat diverifikasi.');
             }
             $paymentQuery = $pdo->prepare(
                 "SELECT * FROM order_payments
@@ -166,8 +175,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $kpi = $pdo->query(
     "SELECT COUNT(*) AS total_orders,
             COALESCE(SUM(paid_amount), 0) AS total_received,
-            COALESCE(SUM(remaining_amount), 0) AS total_remaining,
-            COALESCE(SUM(admin_fee_amount), 0) AS total_admin_fee
+            COALESCE(SUM(CASE WHEN quote_status IN ('not_required', 'accepted') THEN remaining_amount ELSE 0 END), 0) AS total_remaining,
+            COALESCE(SUM(CASE WHEN quote_status IN ('not_required', 'accepted') THEN admin_fee_amount ELSE 0 END), 0) AS total_admin_fee
      FROM orders WHERE work_status <> 'cancelled'"
 )->fetch();
 $admins = $pdo->query(
@@ -216,8 +225,22 @@ render_page_start('Panel super admin');
                 <a class="download-link" href="https://wa.me/<?= h($waDigits) ?>" target="_blank" rel="noopener noreferrer">WhatsApp: <?= h($order['customer_wa']) ?></a><br>
                 <span class="locked-text"><?= h(date('d M Y', strtotime($order['deadline_at']))) ?></span>
               </td>
-              <td><?= h($order['package_title']) ?><br><span class="locked-text">Total Rp<?= h(number_format((float) $order['quoted_price'], 0, ',', '.')) ?> · Sisa Rp<?= h(number_format((float) $order['remaining_amount'], 0, ',', '.')) ?></span><br>
-                <span class="status-badge"><?= h($order['payment_status']) ?></span>
+              <td><?= h($order['package_title']) ?><br><span class="locked-text">
+                <?php if ($order['quote_status'] === 'pending'): ?>
+                  Menunggu penawaran · dasar Rp<?= h(number_format((float) $order['quote_min'], 0, ',', '.')) ?><?= $order['quote_max'] !== null ? ' – Rp' . h(number_format((float) $order['quote_max'], 0, ',', '.')) : ' ke atas' ?>
+                <?php elseif ($order['quote_status'] === 'awaiting_customer'): ?>
+                  Penawaran Rp<?= h(number_format((float) $order['quote_amount'], 0, ',', '.')) ?> · menunggu persetujuan
+                <?php else: ?>
+                  Total Rp<?= h(number_format((float) $order['quoted_price'], 0, ',', '.')) ?> · Sisa Rp<?= h(number_format((float) $order['remaining_amount'], 0, ',', '.')) ?>
+                <?php endif; ?>
+              </span><br>
+                <span class="status-badge <?= in_array($order['quote_status'], ['pending', 'awaiting_customer'], true) ? 'status-pending' : '' ?>">
+                  <?= $order['quote_status'] === 'pending'
+                      ? 'Menunggu penawaran'
+                      : ($order['quote_status'] === 'awaiting_customer'
+                          ? 'Menunggu persetujuan harga'
+                          : h($order['payment_status'])) ?>
+                </span>
               </td>
               <td>
                 <?php if ($order['pending_payment_id'] !== null): ?>
@@ -249,7 +272,7 @@ render_page_start('Panel super admin');
                 </form>
                 <span class="locked-text"><?= h($order['admin_name'] ?? 'Belum ditugaskan') ?></span>
               </td>
-              <td><a class="download-link" href="<?= h(app_url('order_chat.php?order_id=' . (int) $order['id'])) ?>">Buka diskusi</a><br>
+              <td><a class="download-link" href="<?= h(app_url('order_chat.php?order_id=' . (int) $order['id'])) ?>">Diskusi Admin &amp; pelanggan</a><br>
                 <a class="download-link" href="<?= h(app_url('revision_history.php?order_id=' . (int) $order['id'])) ?>">Riwayat revisi</a><br>
                 <span class="locked-text"><?= h($order['topic_title']) ?></span>
               </td>

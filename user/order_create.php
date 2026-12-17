@@ -6,6 +6,7 @@ require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../config/upload.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/audit.php';
+require_once __DIR__ . '/../includes/input.php';
 require_once __DIR__ . '/../includes/mailer.php';
 require_once __DIR__ . '/../includes/view.php';
 
@@ -35,7 +36,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $notes = trim(input_string($_POST, 'customer_notes'));
 
     $packageStatement = $pdo->prepare(
-        'SELECT * FROM service_packages WHERE id = :id AND is_active = 1 LIMIT 1'
+        'SELECT p.* FROM service_packages p
+         JOIN service_categories c ON c.id = p.category_id
+         WHERE p.id = :id AND p.is_active = 1 AND c.is_active = 1
+         LIMIT 1'
     );
     $packageStatement->execute(['id' => $packageId]);
     $package = $packageStatement->fetch();
@@ -46,7 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         && ($dateErrors === false || ($dateErrors['warning_count'] === 0 && $dateErrors['error_count'] === 0))
         && $deadline >= new DateTimeImmutable('today');
 
-    if (!$package || $topicTitle === '' || strlen($topicTitle) > 800 || !$validDate || strlen($notes) > 20000) {
+    if (!$package || $topicTitle === '' || text_character_length($topicTitle) > 200 || !$validDate
+        || text_character_length($notes) > 20000 || strlen($notes) > 60000) {
         $error = 'Paket, topik (maksimal 200 karakter), deadline hari ini atau setelahnya, dan catatan yang valid wajib diisi.';
     } elseif ($paymentScheme === 'dp_50'
         && (int) $package['category_id'] !== 1 && (float) $package['base_price'] < 350000) {
@@ -55,18 +60,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $storedPath = null;
         try {
             $pdo->beginTransaction();
-            $quotedPrice = (float) $package['base_price'];
-            $adminFee = round($quotedPrice * ((float) $package['default_admin_fee_percent'] / 100), 2);
+            $isVariablePrice = $package['price_type'] !== 'fixed';
+            $quotedPrice = $isVariablePrice ? 0.0 : (float) $package['base_price'];
+            $quoteMin = $isVariablePrice ? (float) $package['base_price'] : null;
+            $quoteMax = $isVariablePrice && $package['price_type'] === 'range'
+                ? (float) $package['max_price']
+                : null;
+            $adminFeePercent = (float) $package['default_admin_fee_percent'];
+            $adminFee = round($quotedPrice * ($adminFeePercent / 100), 2);
             $orderCode = 'MJ-' . date('Ym') . '-' . strtoupper(bin2hex(random_bytes(5)));
             $insertOrder = $pdo->prepare(
                 "INSERT INTO orders (
                     order_code, user_id, package_id, topic_title, customer_notes,
-                    deadline_at, quoted_price, payment_scheme, paid_amount,
-                    remaining_amount, admin_fee_amount, payment_status, work_status
+                    deadline_at, quoted_price, quote_status, quote_min, quote_max,
+                    payment_scheme, paid_amount, remaining_amount, admin_fee_amount,
+                    admin_fee_percent, payment_status, work_status
                  ) VALUES (
                     :code, :user_id, :package_id, :topic, :notes,
-                    :deadline, :price, :scheme, 0.00,
-                    :remaining, :fee, 'unpaid', 'new'
+                    :deadline, :price, :quote_status, :quote_min, :quote_max,
+                    :scheme, 0.00, :remaining, :fee, :fee_percent, 'unpaid', 'new'
                  )"
             );
             $insertOrder->execute([
@@ -77,9 +89,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'notes' => $notes,
                 'deadline' => $deadline->format('Y-m-d') . ' 23:59:59',
                 'price' => $quotedPrice,
+                'quote_status' => $isVariablePrice ? 'pending' : 'not_required',
+                'quote_min' => $quoteMin,
+                'quote_max' => $quoteMax,
                 'scheme' => $paymentScheme,
                 'remaining' => $quotedPrice,
                 'fee' => $adminFee,
+                'fee_percent' => $adminFeePercent,
             ]);
             $orderId = (int) $pdo->lastInsertId();
 
@@ -110,6 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'package_title' => $package['title'],
                 'topic_title' => $topicTitle,
                 'total_amount' => $quotedPrice,
+                'quote_pending' => $isVariablePrice,
             ]);
             header('Location: ' . app_url('user/dashboard.php'), true, 303);
             exit;
@@ -148,11 +165,20 @@ render_page_start('Buat pesanan');
       <select name="package_id" required>
         <option value="">Pilih paket</option>
         <?php foreach ($packages as $package): ?>
+          <?php
+            $basePriceLabel = 'Rp' . number_format((float) $package['base_price'], 0, ',', '.');
+            $packagePriceLabel = match ($package['price_type']) {
+                'fixed' => $basePriceLabel,
+                'range' => $basePriceLabel . ' – Rp' . number_format((float) $package['max_price'], 0, ',', '.'),
+                default => 'mulai ' . $basePriceLabel,
+            };
+          ?>
           <option value="<?= (int) $package['id'] ?>" <?= $selectedPackageId === (int) $package['id'] ? 'selected' : '' ?>>
-            [<?= h($package['category_name']) ?>] <?= h($package['title']) ?> — mulai Rp<?= h(number_format((float) $package['base_price'], 0, ',', '.')) ?>
+            [<?= h($package['category_name']) ?>] <?= h($package['title']) ?> — <?= h($packagePriceLabel) ?>
           </option>
         <?php endforeach; ?>
       </select>
+      <span class="file-help">Paket “Mulai dari” atau “Rentang” akan dikirim ke Admin untuk penetapan harga final sebelum pembayaran.</span>
     </label>
     <label class="form-field">Judul atau topik tugas
       <input type="text" name="topic_title" maxlength="200" placeholder="Contoh: Analisis pengaruh X terhadap Y" value="<?= h(input_string($_POST, 'topic_title')) ?>" required>

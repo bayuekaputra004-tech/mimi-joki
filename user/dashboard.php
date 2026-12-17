@@ -62,7 +62,11 @@ render_page_start('Pesanan saya');
         <thead><tr><th>Kode</th><th>Paket</th><th>Topik</th><th>Deadline</th><th>Pembayaran</th><th>Status kerja</th><th>Berkas</th></tr></thead>
         <tbody>
           <?php foreach ($orders as $order):
-              [$paymentLabel, $paymentClass] = $paymentLabels[$order['payment_status']] ?? ['Status tidak diketahui', ''];
+              [$paymentLabel, $paymentClass] = match ($order['quote_status']) {
+                  'pending' => ['Menunggu penawaran', 'status-pending'],
+                  'awaiting_customer' => ['Tinjau penawaran', 'status-pending'],
+                  default => $paymentLabels[$order['payment_status']] ?? ['Status tidak diketahui', ''],
+              };
               $workLabel = $workLabels[$order['work_status']] ?? 'Status tidak diketahui';
               $isPaid = $order['payment_status'] === 'paid' && (float) $order['remaining_amount'] <= 0;
           ?>
@@ -74,7 +78,7 @@ render_page_start('Pesanan saya');
               <td><span class="status-badge <?= h($paymentClass) ?>"><?= h($paymentLabel) ?></span></td>
               <td><span class="status-badge"><?= h($workLabel) ?></span></td>
               <td>
-                <a class="download-link" href="<?= h(app_url('order_chat.php?order_id=' . (int) $order['id'])) ?>">Diskusi</a><br>
+                <a class="download-link" href="<?= h(app_url('order_chat.php?order_id=' . (int) $order['id'])) ?>">Diskusi dengan Admin &amp; Super Admin</a><br>
                 <a class="download-link" href="<?= h(app_url('user/wa_consult.php?order_id=' . (int) $order['id'])) ?>">Konsultasi WhatsApp</a><br>
                 <a class="download-link" href="<?= h(app_url('user/revision_request.php?order_id=' . (int) $order['id'])) ?>">Ajukan revisi</a><br>
                 <?php if ($order['work_status'] === 'completed'): ?>
@@ -88,7 +92,12 @@ render_page_start('Pesanan saya');
                 <?php elseif (!empty($order['final_file_id'])): ?>
                   <span class="locked-text">Final terkunci</span>
                 <?php endif; ?>
-                <?php if ($order['payment_status'] !== 'paid' || (float) $order['remaining_amount'] > 0): ?>
+                <?php if ($order['quote_status'] === 'pending'): ?>
+                  <span class="locked-text">Admin sedang menyiapkan harga final.</span>
+                <?php elseif ($order['quote_status'] === 'awaiting_customer'): ?>
+                  <br><a class="download-link" href="<?= h(app_url('user/payment_upload.php?order_id=' . (int) $order['id'])) ?>">Tinjau penawaran</a>
+                <?php elseif ($order['work_status'] !== 'cancelled'
+                    && ($order['payment_status'] !== 'paid' || (float) $order['remaining_amount'] > 0)): ?>
                   <br><a class="download-link" href="<?= h(app_url('user/payment_upload.php?order_id=' . (int) $order['id'])) ?>">Pembayaran</a>
                 <?php endif; ?>
                 <?php if (empty($order['draft_file_id']) && empty($order['final_file_id'])): ?>

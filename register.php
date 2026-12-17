@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/auth.php';
 require_once __DIR__ . '/includes/csrf.php';
+require_once __DIR__ . '/includes/input.php';
 require_once __DIR__ . '/includes/view.php';
 
 if (is_logged_in()) {
@@ -23,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $postedNext = isset($_POST['next']) && is_string($_POST['next']) ? $_POST['next'] : null;
     $next = safe_local_path($postedNext) ?? $next;
 
-    if ($fullName === '' || strlen($fullName) > 360
+    if ($fullName === '' || text_character_length($fullName) > 120
         || filter_var($email, FILTER_VALIDATE_EMAIL) === false || strlen($email) > 150
         || strlen($whatsapp) < 8 || strlen($whatsapp) > 15
         || strlen($password) < 6 || strlen($password) > 72) {

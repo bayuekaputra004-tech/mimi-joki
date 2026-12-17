@@ -1,0 +1,131 @@
+<?php
+declare(strict_types=1);
+
+function site_content_fields(): array
+{
+    return [
+        'Pengumuman dan hero' => [
+            'seo_title' => ['Judul browser dan SEO', 'MIMI JOKI — Teman Perjalanan Akademikmu', 180],
+            'seo_description' => ['Deskripsi SEO', 'Konsultasikan layanan olah data, presentasi, formatting dokumen, dan pendampingan tugas akademik bersama MIMI JOKI.', 300],
+            'nav_services' => ['Tautan navigasi layanan', 'Layanan', 40],
+            'nav_process' => ['Tautan navigasi cara kerja', 'Cara kerja', 40],
+            'nav_about' => ['Tautan navigasi tentang', 'Tentang kami', 40],
+            'nav_faq' => ['Tautan navigasi FAQ', 'FAQ', 40],
+            'nav_login' => ['Tautan masuk', 'Masuk', 40],
+            'nav_register' => ['Tombol daftar', 'Daftar', 40],
+            'announcement_cta' => ['Tautan konsultasi pengumuman', 'Konsultasi WhatsApp', 80],
+            'announcement_text' => ['Teks pengumuman', 'Teman terbaik untuk perjalanan akademikmu', 120],
+            'hero_eyebrow' => ['Label kecil hero', 'PARTNER AKADEMIK ANDALANMU', 100],
+            'hero_title' => ['Judul hero', 'Ide hebatmu,', 100],
+            'hero_highlight' => ['Judul hero yang disorot', 'jadi karya', 100],
+            'hero_title_suffix' => ['Akhir judul hero', 'yang nyata.', 100],
+            'hero_description' => ['Deskripsi hero', 'Dari olah data sampai persiapan sidang, Mimi siap menemani proses akademikmu dengan layanan yang teliti, personal, dan tepat waktu.', 500],
+            'hero_primary_label' => ['Tombol utama hero', 'Jelajahi layanan', 60],
+            'hero_secondary_label' => ['Tombol kedua hero', 'Kenali cara kerja', 60],
+            'hero_proof_title' => ['Teks kepercayaan hero', 'Teman belajar yang bisa diandalkan', 120],
+            'hero_proof_subtitle' => ['Subteks kepercayaan hero', 'Proses transparan, hasil berkualitas', 120],
+            'hero_scroll_label' => ['Petunjuk gulir', 'SCROLL UNTUK JELAJAHI', 60],
+        ],
+        'Keunggulan layanan' => [
+            'trust1_title' => ['Keunggulan 1', 'Privasi terjaga', 80],
+            'trust1_body' => ['Keterangan keunggulan 1', 'Data dan diskusimu aman', 120],
+            'trust2_title' => ['Keunggulan 2', 'Tepat waktu', 80],
+            'trust2_body' => ['Keterangan keunggulan 2', 'Timeline jelas sejak awal', 120],
+            'trust3_title' => ['Keunggulan 3', 'Komunikasi mudah', 80],
+            'trust3_body' => ['Keterangan keunggulan 3', 'Update progres berkala', 120],
+            'trust4_title' => ['Keunggulan 4', 'Revisi tersedia', 80],
+            'trust4_body' => ['Keterangan keunggulan 4', 'Sesuai kuota tiap paket', 120],
+        ],
+        'Katalog dan cara kerja' => [
+            'services_all_label' => ['Tombol semua layanan', 'Semua layanan', 60],
+            'services_eyebrow' => ['Label kecil layanan', 'PILIH YANG KAMU BUTUHKAN', 100],
+            'services_title' => ['Judul layanan', 'Bantuan yang pas,', 100],
+            'services_highlight' => ['Judul layanan yang disorot', 'di setiap langkah.', 100],
+            'services_description' => ['Deskripsi layanan', 'Setiap perjalanan punya tantangan berbeda. Pilih layanan yang paling sesuai, lalu ceritakan kebutuhanmu ke Mimi.', 500],
+            'pricing_note' => ['Catatan harga', 'Harga dapat menyesuaikan tingkat kesulitan dan kebutuhan. Konsultasi dulu, gratis kok.', 300],
+            'process_eyebrow' => ['Label kecil cara kerja', 'GAMPANG, KAN?', 100],
+            'process_title' => ['Judul cara kerja', 'Mulai dari cerita,', 100],
+            'process_highlight' => ['Judul cara kerja yang disorot', 'selesai dengan lega.', 100],
+            'process_description' => ['Deskripsi cara kerja', 'Nggak perlu bingung harus mulai dari mana. Kami temani langkah demi langkah.', 300],
+            'step1_title' => ['Langkah 1', 'Ceritakan kebutuhanmu', 100],
+            'step1_body' => ['Keterangan langkah 1', 'Pilih layanan, sampaikan detail tugas, deadline, dan ekspektasimu.', 250],
+            'step2_title' => ['Langkah 2', 'Sepakati detail & harga', 100],
+            'step2_body' => ['Keterangan langkah 2', 'Kami bantu tentukan paket, estimasi pengerjaan, dan biaya yang transparan.', 250],
+            'step3_title' => ['Langkah 3', 'Terima hasil terbaik', 100],
+            'step3_body' => ['Keterangan langkah 3', 'Pantau progres, berikan masukan, dan terima hasil sesuai kesepakatan.', 250],
+        ],
+        'Tentang, testimoni, dan ajakan' => [
+            'about_eyebrow' => ['Label kecil tentang kami', 'KENALAN DENGAN MIMI', 100],
+            'about_title_prefix' => ['Judul tentang kami baris pertama', 'Kamu tetap', 100],
+            'about_title_middle' => ['Judul tentang kami baris kedua', 'jadi', 100],
+            'about_highlight' => ['Judul tentang kami yang disorot', 'tokoh utama.', 100],
+            'about_description' => ['Deskripsi tentang kami', 'Mimi Joki hadir sebagai teman diskusi dan pendamping akademik—membantu merapikan ide, mengolah data, dan menyiapkan presentasi agar kamu bisa melangkah lebih percaya diri.', 600],
+            'about_link_label' => ['Tautan tentang kami', 'Kenali proses kami', 80],
+            'about_value1_title' => ['Nilai tentang kami 1', 'Personal', 60],
+            'about_value1_body' => ['Keterangan nilai tentang kami 1', 'Setiap kebutuhan didengar dan dibahas satu per satu.', 180],
+            'about_value2_title' => ['Nilai tentang kami 2', 'Transparan', 60],
+            'about_value2_body' => ['Keterangan nilai tentang kami 2', 'Detail biaya, waktu, dan revisi disepakati di awal.', 180],
+            'about_value3_title' => ['Nilai tentang kami 3', 'Bertanggung jawab', 60],
+            'about_value3_body' => ['Keterangan nilai tentang kami 3', 'Privasi dan komunikasi jadi bagian dari layanan.', 180],
+            'testimonial_eyebrow' => ['Label kecil testimoni', 'CERITA DARI PELANGGAN', 100],
+            'testimonial_title' => ['Judul testimoni', 'Pengalaman yang', 100],
+            'testimonial_highlight' => ['Judul testimoni yang disorot', 'dibagikan bersama.', 100],
+            'testimonial_description' => ['Deskripsi testimoni', 'Ulasan pelanggan yang telah menyelesaikan pesanan dan disetujui untuk ditampilkan.', 300],
+            'cta_eyebrow' => ['Label kecil ajakan', 'SIAP MULAI?', 80],
+            'cta_title' => ['Judul ajakan', 'Deadline makin dekat?', 100],
+            'cta_highlight' => ['Judul ajakan yang disorot', 'Jangan hadapi sendiri.', 100],
+            'cta_description' => ['Deskripsi ajakan', 'Ceritakan kebutuhanmu. Kita cari solusi yang paling pas, bareng-bareng.', 300],
+            'cta_button_label' => ['Tombol konsultasi', 'Konsultasi WhatsApp', 80],
+            'modal_eyebrow' => ['Label kecil dialog pesanan', 'MULAI KONSULTASI', 80],
+            'modal_title' => ['Judul dialog pesanan', 'Yuk, mulai pesan.', 100],
+            'modal_selected_label' => ['Label paket terpilih', 'Pilihanmu:', 60],
+            'modal_description' => ['Deskripsi dialog pesanan', 'Masuk atau buat akun pelanggan untuk mengisi brief, deadline, skema pembayaran, dan memantau progres pesananmu.', 350],
+            'modal_button_label' => ['Tombol lanjut pesan', 'Lanjutkan pesanan', 80],
+            'modal_close_label' => ['Label tutup dialog', 'Tutup', 40],
+            'chat_title' => ['Judul panel chat', 'Konsultasi dengan Mimi', 80],
+            'chat_availability' => ['Keterangan jam chat', 'WhatsApp · balas sesuai jam operasional', 120],
+            'chat_close_label' => ['Label tutup chat', 'Tutup panel chat', 60],
+            'chat_message_label' => ['Label pesan chat', 'Pesanmu', 60],
+            'chat_message_placeholder' => ['Placeholder pesan chat', 'Ceritakan kebutuhanmu...', 120],
+            'chat_send_label' => ['Tombol kirim chat', 'Kirim melalui WhatsApp', 80],
+            'chat_unavailable' => ['Pesan WhatsApp belum tersedia', 'Nomor WhatsApp belum tersedia. Silakan coba lagi nanti.', 150],
+            'chat_follow_label' => ['Label sosial media chat', 'Ikuti kami', 60],
+            'chat_toggle_label' => ['Tombol buka chat', 'Konsultasi', 60],
+        ],
+        'Pertanyaan umum dan footer' => [
+            'faq_eyebrow' => ['Label kecil FAQ', 'MASIH ADA PERTANYAAN?', 100],
+            'faq_title' => ['Judul FAQ', 'Yang sering', 100],
+            'faq_highlight' => ['Judul FAQ yang disorot', 'ditanyain.', 100],
+            'faq_description' => ['Deskripsi FAQ', 'Belum menemukan jawabannya? Mulai konsultasi dan ceritakan kebutuhanmu.', 250],
+            'faq_contact_label' => ['Tautan konsultasi FAQ', 'Hubungi Mimi', 80],
+            'faq1_question' => ['Pertanyaan FAQ 1', 'Layanan apa saja yang tersedia?', 180],
+            'faq1_answer' => ['Jawaban FAQ 1', 'Mimi menyediakan bantuan skripsi dan tugas akhir, olah data statistik SPSS, pembuatan slide presentasi, formatting dokumen, serta tugas kuliah harian.', 800],
+            'faq2_question' => ['Pertanyaan FAQ 2', 'Bagaimana cara menentukan harga?', 180],
+            'faq2_answer' => ['Jawaban FAQ 2', 'Harga awal tercantum di katalog. Biaya final dikonfirmasi setelah kebutuhan, tingkat kesulitan, dan deadline dibahas bersama.', 800],
+            'faq3_question' => ['Pertanyaan FAQ 3', 'Apakah saya bisa meminta revisi?', 180],
+            'faq3_answer' => ['Jawaban FAQ 3', 'Setiap paket memiliki kuota revisi yang tercantum di detail layanan. Sampaikan catatanmu dalam periode pengerjaan yang disepakati.', 800],
+            'faq4_question' => ['Pertanyaan FAQ 4', 'Bagaimana dengan pembayaran?', 180],
+            'faq4_answer' => ['Jawaban FAQ 4', 'Skema pembayaran—termasuk opsi DP 50% atau pembayaran penuh—dibahas saat konfirmasi pesanan. Bukti pembayaran akan diverifikasi oleh admin.', 800],
+            'faq5_question' => ['Pertanyaan FAQ 5', 'Apakah data dan identitas saya aman?', 180],
+            'faq5_answer' => ['Jawaban FAQ 5', 'Privasi pelanggan kami jaga. Informasi tugas hanya digunakan untuk keperluan konsultasi dan pengerjaan pesanan.', 800],
+            'footer_description' => ['Deskripsi footer', "Menemani proses akademikmu,\nsatu langkah demi satu langkah.", 250],
+            'footer_explore_label' => ['Judul tautan footer', 'Jelajahi', 60],
+            'footer_help_label' => ['Judul bantuan footer', 'Bantuan', 60],
+            'footer_payment_label' => ['Judul pembayaran footer', 'Pembayaran', 60],
+            'footer_copyright' => ['Teks hak cipta footer', 'Dibuat dengan sepenuh hati.', 120],
+            'footer_closing' => ['Penutup footer', 'Belajar bareng, bertumbuh bareng', 120],
+        ],
+    ];
+}
+
+function site_content_defaults(): array
+{
+    $defaults = [];
+    foreach (site_content_fields() as $fields) {
+        foreach ($fields as $key => [$label, $default]) {
+            $defaults[$key] = $default;
+        }
+    }
+
+    return $defaults;
+}
