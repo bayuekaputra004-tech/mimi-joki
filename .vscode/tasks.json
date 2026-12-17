@@ -3,8 +3,24 @@
   "tasks": [
     {
       "label": "MIMI JOKI: Start PHP backend",
-      "type": "shell",
-      "command": "npm run dev:php",
+      "type": "process",
+      "command": "C:\\xampp\\php\\php.exe",
+      "args": [
+        "-S",
+        "127.0.0.1:8000",
+        "-t",
+        ".",
+        "php-dev-router.php"
+      ],
+      "options": {
+        "env": {
+          "MIMI_DB_HOST": "127.0.0.1",
+          "MIMI_DB_PORT": "3307",
+          "MIMI_DB_NAME": "mimi_joki",
+          "MIMI_DB_USER": "root",
+          "MIMI_DB_PASS": ""
+        }
+      },
       "isBackground": true,
       "problemMatcher": [],
       "presentation": {
@@ -16,7 +32,11 @@
     {
       "label": "MIMI JOKI: Start Vite frontend",
       "type": "shell",
-      "command": "npm run dev",
+      "command": "npm",
+      "args": [
+        "run",
+        "dev"
+      ],
       "isBackground": true,
       "problemMatcher": [],
       "presentation": {
@@ -28,7 +48,11 @@
     {
       "label": "MIMI JOKI: Build frontend",
       "type": "shell",
-      "command": "npm run build",
+      "command": "npm",
+      "args": [
+        "run",
+        "build"
+      ],
       "group": {
         "kind": "build",
         "isDefault": true
