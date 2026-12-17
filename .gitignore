@@ -6,5 +6,6 @@
 /build/
 /storage/*
 !/storage/.htaccess
+/config/hosting.php
 *.log
 npm-debug.log*

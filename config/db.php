@@ -1,6 +1,24 @@
 <?php
 declare(strict_types=1);
 
+$hostingConfigPath = __DIR__ . '/hosting.php';
+if (is_file($hostingConfigPath)) {
+    $hostingConfig = require $hostingConfigPath;
+    if (!is_array($hostingConfig)) {
+        http_response_code(500);
+        exit('File config/hosting.php harus mengembalikan array konfigurasi.');
+    }
+    foreach ($hostingConfig as $key => $value) {
+        if (!is_string($key) || !str_starts_with($key, 'MIMI_') || !is_string($value)
+            || !putenv($key . '=' . $value)) {
+            http_response_code(500);
+            exit('Isi file config/hosting.php tidak valid.');
+        }
+        $_ENV[$key] = $value;
+        $_SERVER[$key] = $value;
+    }
+}
+
 $dbHost = getenv('MIMI_DB_HOST') ?: '127.0.0.1';
 $dbName = getenv('MIMI_DB_NAME') ?: 'mimi_joki';
 $dbUser = getenv('MIMI_DB_USER') ?: 'root';

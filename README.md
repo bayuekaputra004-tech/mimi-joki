@@ -102,7 +102,7 @@ For an invited remote partner, use a temporary HTTPS tunnel to a separately conf
 ## Deploy with Apache
 
 1. Point the Apache document root at this project folder and enable `.htaccess` overrides.
-2. Ensure `pdo_mysql` and `fileinfo` are enabled in the Apache PHP configuration and the database environment variables are set for the Apache process.
+2. Ensure `pdo_mysql` and `fileinfo` are enabled in the Apache PHP configuration and the database environment variables are set for the Apache process. If the hosting control panel does not support PHP environment variables, copy `config/hosting.example.php` to `config/hosting.php`, replace its values with the hosting control panel settings, and upload that private file separately. `config/hosting.php` is ignored by Git and direct web requests to `config/` are blocked; never publish it or paste its secrets into chat.
 3. Run `npm run build`.
 4. Visit the site through Apache. `index.php` serves the built Vite application and private customer files remain accessible only through `download.php`.
 5. The landing page reads active categories, packages, WhatsApp/social handles, and payment instructions from `public-config.php`. It shows a notice and the bundled preview catalog if the live catalog service cannot be reached.
