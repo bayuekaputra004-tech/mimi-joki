@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+/vendor/
+/node_modules/
+/build/
+/storage/*
+!/storage/.htaccess
+*.log
+npm-debug.log*

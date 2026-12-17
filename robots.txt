@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Disallow: /config/
+Disallow: /includes/
+Disallow: /storage/
+Disallow: /vendor/
+Disallow: /node_modules/
+Disallow: /src/
+Disallow: /superadmin/
+Disallow: /admin/
+Disallow: /staff/
+Disallow: /user/
+Disallow: /login.php
+Disallow: /register.php
+Disallow: /logout.php
+Disallow: /download.php
+Disallow: /public-config.php

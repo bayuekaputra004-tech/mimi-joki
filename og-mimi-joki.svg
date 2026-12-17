@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
+  <title id="title">MIMI JOKI — Teman Perjalanan Akademikmu</title>
+  <desc id="description">Konsultasikan layanan akademik bersama MIMI JOKI.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8f8f1"/>
+      <stop offset="1" stop-color="#e6efe5"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#376d57"/>
+      <stop offset="1" stop-color="#285543"/>
+    </linearGradient>
+    <clipPath id="logoClip"><rect x="87" y="106" width="92" height="92" rx="26"/></clipPath>
+  </defs>
+  <rect width="1200" height="630" rx="0" fill="url(#background)"/>
+  <circle cx="1000" cy="148" r="205" fill="#e8b287" opacity=".58"/>
+  <circle cx="1040" cy="515" r="205" fill="none" stroke="#90a98f" stroke-width="2" opacity=".45"/>
+  <circle cx="1020" cy="320" r="255" fill="none" stroke="#90a98f" stroke-width="2" stroke-dasharray="7 12" opacity=".55"/>
+  <image href="logo-mimi-joki.png" x="87" y="106" width="92" height="92" preserveAspectRatio="xMidYMid slice" clip-path="url(#logoClip)"/>
+  <text x="87" y="314" fill="#22332f" font-family="Arial,sans-serif" font-size="75" font-weight="700" letter-spacing="-3">Ide hebatmu,</text>
+  <text x="87" y="405" fill="#376d57" font-family="Arial,sans-serif" font-size="75" font-weight="700" letter-spacing="-3">jadi karya nyata.</text>
+  <text x="91" y="468" fill="#647369" font-family="Arial,sans-serif" font-size="26">Konsultasi layanan akademik bersama</text>
+  <text x="91" y="510" fill="#22332f" font-family="Arial,sans-serif" font-size="30" font-weight="700">MIMI JOKI</text>
+  <rect x="820" y="188" width="245" height="293" rx="18" fill="#fffefa" stroke="#e1e6dc" stroke-width="2" transform="rotate(5 820 188)"/>
+  <text x="885" y="258" fill="#376d57" font-family="Arial,sans-serif" font-size="28" font-weight="700">LANGKAH KECIL</text>
+  <text x="884" y="302" fill="#22332f" font-family="Arial,sans-serif" font-size="30" font-weight="700">menuju karya</text>
+  <text x="884" y="341" fill="#22332f" font-family="Arial,sans-serif" font-size="30" font-weight="700">akademikmu.</text>
+  <path d="M886 373h148M886 393h126M886 413h138" stroke="#dce4d9" stroke-linecap="round" stroke-width="9"/>
+  <path d="M888 453h35v-24h35v-27h35v-31h35" fill="none" stroke="#87a58b" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/>
+</svg>

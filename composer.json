@@ -1,0 +1,12 @@
+{
+  "name": "mimijoki/website",
+  "description": "MIMI JOKI customer and service website",
+  "type": "project",
+  "require": {
+    "php": "^8.1",
+    "phpmailer/phpmailer": "^6.10"
+  },
+  "config": {
+    "sort-packages": true
+  }
+}
